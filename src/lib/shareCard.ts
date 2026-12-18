@@ -14,6 +14,7 @@ export interface ShareCardData {
 
 const CARD_W = 1080;
 const CARD_H = 1350;
+const DISPLAY_FONT = 'Georgia, "Iowan Old Style", "Palatino Linotype", ui-serif, serif';
 const MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 const SANS_FONT = 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
@@ -325,6 +326,236 @@ export async function shareOrDownloadCard(
             files: [file],
             title: 'The Quit Button',
             text: `Ejection Notice · ${SITE_URL}`,
+          });
+          return 'shared';
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return 'shared';
+        }
+      }
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'downloaded';
+}
+
+export interface FriendCheckInCardData {
+  sessionImpacts: number;
+  desksDestroyed: number;
+  slamsPerSec: string;
+  culpritLabel: string;
+  cardHeadline: string;
+  cardFooterNote: string;
+  shareText: string;
+}
+
+export async function renderFriendCheckInCardToCanvas(
+  canvas: HTMLCanvasElement,
+  data: FriendCheckInCardData,
+): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback system fonts
+    }
+  }
+
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // 1. Outer Dark Frame (0, 0, 1080, 1350)
+  ctx.fillStyle = '#111214';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+  ctx.strokeStyle = '#2d3138';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, 24, 24, 1032, 1302, 28);
+  ctx.stroke();
+
+  // 2. Top Header (y: 64..118)
+  ctx.fillStyle = '#ff3b1f';
+  ctx.beginPath();
+  ctx.arc(82, 92, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 28px ${MONO_FONT}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('SOS // FRIEND CHECK-IN', 112, 93);
+
+  // Slams Pill (top right)
+  const pillText = `${data.sessionImpacts} SLAMS`;
+  ctx.font = `700 22px ${MONO_FONT}`;
+  const pillW = ctx.measureText(pillText).width + 44;
+  const pillH = 48;
+  const pillX = CARD_W - 64 - pillW;
+  const pillY = 68;
+
+  ctx.fillStyle = 'rgba(255, 59, 31, 0.14)';
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#ff3b1f';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ff3b1f';
+  ctx.textAlign = 'center';
+  ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+
+  // 3. Inner Editorial Receipt Card (64, 158, 952, 1024, r=22)
+  const cardX = 64;
+  const cardY = 158;
+  const cardW = 952;
+  const cardH = 1024;
+  const headerH = 124;
+
+  ctx.fillStyle = '#fafafa';
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#f4f4f5';
+  drawTopRoundedRect(ctx, cardX, cardY, cardW, headerH, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#e4e4e7';
+  ctx.fillRect(cardX, cardY + headerH, cardW, 2);
+
+  // Wellness Check Stamp inside card header
+  const stampText = 'WELLNESS CHECK';
+  ctx.font = `700 22px ${MONO_FONT}`;
+  const stampW = ctx.measureText(stampText).width + 36;
+  const stampH = 46;
+  const stampX = 112;
+  const stampY = cardY + (headerH - stampH) / 2;
+
+  ctx.fillStyle = 'rgba(217, 43, 20, 0.10)';
+  drawRoundedRect(ctx, stampX, stampY, stampW, stampH, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#d92b14';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#d92b14';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(stampText, stampX + 18, stampY + stampH / 2 + 1);
+
+  ctx.fillStyle = '#71717a';
+  ctx.font = `600 22px ${MONO_FONT}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('CASE #QB-447 · 4:48 PM', cardX + cardW - 48, cardY + headerH / 2 + 1);
+
+  // 4. Big Display Headline
+  const contentX = 112;
+  const contentW = cardW - 96;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#13212a';
+  ctx.font = `700 62px ${DISPLAY_FONT}`;
+
+  const headlineLines = wrapTextParagraphs(ctx, data.cardHeadline, contentW);
+  let cursorY = cardY + headerH + 108;
+  for (const line of headlineLines.slice(0, 4)) {
+    ctx.fillText(line, contentX, cursorY);
+    cursorY += 78;
+  }
+
+  // Subtle divider
+  const gridTopY = Math.max(cursorY + 26, 686);
+  ctx.fillStyle = '#e4e4e7';
+  ctx.fillRect(contentX, gridTopY - 28, contentW, 2);
+
+  // 5. 2x2 Damage Receipt Grid
+  const gap = 24;
+  const cellW = (contentW - gap) / 2;
+  const cellH = 144;
+  const stats = [
+    { label: 'BUTTON SLAMS', value: `${data.sessionImpacts}x`, accent: true },
+    { label: 'DESKS SHATTERED', value: `${data.desksDestroyed}`, accent: false },
+    { label: 'RAGE VELOCITY', value: `${data.slamsPerSec} / sec`, accent: false },
+    { label: 'CITED TRIGGER', value: data.culpritLabel, accent: false },
+  ];
+
+  stats.forEach((stat, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = contentX + col * (cellW + gap);
+    const y = gridTopY + row * (cellH + gap);
+
+    ctx.fillStyle = '#f4f4f5';
+    drawRoundedRect(ctx, x, y, cellW, cellH, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#e4e4e7';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#71717a';
+    ctx.font = `700 20px ${MONO_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(stat.label, x + 28, y + 48);
+
+    ctx.fillStyle = stat.accent ? '#d92b14' : '#18181b';
+    const isLongVal = stat.value.length > 14;
+    ctx.font = `700 ${isLongVal ? 30 : 42}px ${isLongVal ? SANS_FONT : MONO_FONT}`;
+    ctx.fillText(truncateToWidth(ctx, stat.value, cellW - 56), x + 28, y + 106);
+  });
+
+  // 6. Deadpan Footer Note inside card
+  const noteY = cardY + cardH - 54;
+  ctx.fillStyle = '#52525b';
+  ctx.font = `500 26px ${SANS_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(truncateToWidth(ctx, data.cardFooterNote, contentW), contentX, noteY);
+
+  // 7. Outer Dark Footer Telemetry (y: 1266)
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#8e929b';
+  ctx.font = `600 24px ${MONO_FONT}`;
+  ctx.fillText('SEND HELP · FORWARD TO A FRIEND', 64, 1266);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 24px ${MONO_FONT}`;
+  ctx.fillText(SITE_URL, CARD_W - 64, 1266);
+}
+
+export async function shareOrDownloadFriendCard(
+  canvas: HTMLCanvasElement,
+  data: FriendCheckInCardData,
+  preferNativeShare = true,
+): Promise<'shared' | 'downloaded' | 'failed'> {
+  const blob = await exportShareCardBlob(canvas);
+  if (!blob) return 'failed';
+
+  const filename = `the-quit-button-sos-${data.sessionImpacts}x.png`;
+
+  if (preferNativeShare && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
+    const file = new File([blob], filename, { type: 'image/png' });
+    const nav = navigator as Navigator & {
+      canShare?: (shareData: ShareData) => boolean;
+    };
+    if (typeof nav.share === 'function' && typeof nav.canShare === 'function') {
+      try {
+        if (nav.canShare({ files: [file] })) {
+          await nav.share({
+            files: [file],
+            title: 'Bro, check on me — The Quit Button',
+            text: data.shareText,
           });
           return 'shared';
         }

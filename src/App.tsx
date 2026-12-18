@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckInModal } from './components/CheckInModal';
 import { CulpritConsole } from './components/CulpritConsole';
 import { EditorialTelemetry } from './components/EditorialTelemetry';
+import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
 import { RepeatCallout } from './components/RepeatCallout';
 import { ResignationDrawer } from './components/ResignationDrawer';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
+import { getCulpritLabel } from './data/culprits';
 import { renderLetter } from './data/templates';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
+import { SHATTER_HITS } from './lib/deskPhysics';
+import {
+  AUTO_DRAFT_HITS,
+  CHECK_IN_MODAL_HITS,
+  type OfficePing,
+  buildCheckInReport,
+  getOfficePingForImpact,
+} from './lib/officeIntervention';
 import { soundEngine } from './lib/sound';
 import {
   type LocalUserState,
@@ -47,7 +58,15 @@ export function App() {
   const [fired, setFired] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sessionImpacts, setSessionImpacts] = useState(0);
+  const [deskHits, setDeskHits] = useState(0);
+  const [desksDestroyed, setDesksDestroyed] = useState(0);
   const [impactSeq, setImpactSeq] = useState(0);
+
+  // Hidden high-click escalation state (20x ping, 40x Level 4 auto-draft, 60x check-in card)
+  const [activePings, setActivePings] = useState<OfficePing[]>([]);
+  const [autoEscalatedAt40, setAutoEscalatedAt40] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInElapsedMs, setCheckInElapsedMs] = useState(1000);
 
   // Resignation draft controls
   const [culprit, setCulprit] = useState<CulpritId | null>(null);
@@ -56,6 +75,12 @@ export function App() {
 
   const realtimeClientRef = useRef<RealtimeClient | null>(null);
   const lastGlobalPressAtRef = useRef<number>(0);
+  const sessionImpactsRef = useRef<number>(0);
+  const firstImpactAtRef = useRef<number | null>(null);
+  const autoDraftTriggeredRef = useRef<boolean>(false);
+  const checkInTriggeredRef = useRef<boolean>(false);
+  const pingTimersRef = useRef<Map<string, number>>(new Map());
+  const milestoneTimerRef = useRef<number | null>(null);
 
   const surface: SurfaceMode = localState.surfacePreference ?? 'dark';
 
@@ -89,12 +114,37 @@ export function App() {
     };
   }, []);
 
+  // Clean up escalation timers on unmount
+  useEffect(() => {
+    const pingTimers = pingTimersRef.current;
+    return () => {
+      for (const timerId of pingTimers.values()) {
+        window.clearTimeout(timerId);
+      }
+      pingTimers.clear();
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+      }
+    };
+  }, []);
+
   const displayedQuit24h = realtime.wantToQuit24h + optimisticQuitDelta;
   const displayedSentAllTime = realtime.actuallySentAllTime + optimisticSentDelta;
 
   const repeatCallout = useMemo(
     () => getRepeatCallout(localState, sessionImpacts),
     [localState, sessionImpacts],
+  );
+
+  const checkInReport = useMemo(
+    () =>
+      buildCheckInReport({
+        sessionImpacts,
+        desksDestroyed,
+        elapsedMs: checkInElapsedMs,
+        culpritLabel: getCulpritLabel(culprit),
+      }),
+    [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit],
   );
 
   const letter = useMemo(
@@ -148,23 +198,123 @@ export function App() {
     soundEngine.playGuardToggle(false);
   }, [coverOpen]);
 
+  const deskHitsRef = useRef<number>(0);
+
+  const clearAllPings = useCallback(() => {
+    for (const timerId of pingTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    pingTimersRef.current.clear();
+    setActivePings([]);
+  }, []);
+
+  const handleDismissPing = useCallback((id: string) => {
+    const timerId = pingTimersRef.current.get(id);
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+      pingTimersRef.current.delete(id);
+    }
+    setActivePings((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
   const handlePressQuit = useCallback(() => {
-    soundEngine.playSlam();
+    const now = Date.now();
+    if (firstImpactAtRef.current === null) {
+      firstImpactAtRef.current = now;
+    }
+
+    const nextDeskHits = deskHitsRef.current + 1;
+    deskHitsRef.current = nextDeskHits;
+    const nextSessionImpacts = sessionImpactsRef.current + 1;
+    sessionImpactsRef.current = nextSessionImpacts;
+
+    soundEngine.playSlam(nextDeskHits, SHATTER_HITS);
+    setDeskHits(nextDeskHits);
+    if (nextDeskHits === SHATTER_HITS) {
+      setDesksDestroyed((count) => count + 1);
+    }
     setImpactSeq((seq) => seq + 1);
-    setSessionImpacts((count) => count + 1);
+    setSessionImpacts(nextSessionImpacts);
     setLocalState((prev) => recordLocalPress(prev));
 
     if (!fired) {
       setFired(true);
     }
 
-    const now = Date.now();
+    // 20x milestone: Fake HR Quick Sync calendar ping
+    const triggeredPing = getOfficePingForImpact(nextSessionImpacts);
+    if (triggeredPing) {
+      soundEngine.playOfficePing();
+      setActivePings((prev) => {
+        const filtered = prev.filter((p) => p.id !== triggeredPing.id);
+        return [...filtered.slice(-2), triggeredPing];
+      });
+      const existingTimer = pingTimersRef.current.get(triggeredPing.id);
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+      }
+      const timeoutId = window.setTimeout(() => {
+        pingTimersRef.current.delete(triggeredPing.id);
+        setActivePings((prev) => prev.filter((p) => p.id !== triggeredPing.id));
+      }, 7000);
+      pingTimersRef.current.set(triggeredPing.id, timeoutId);
+    }
+
+    // 40x milestone: Auto-open Resignation Drawer straight at Level 4 (Unhinged)
+    if (nextSessionImpacts === AUTO_DRAFT_HITS && !autoDraftTriggeredRef.current) {
+      autoDraftTriggeredRef.current = true;
+      clearAllPings();
+      setSpice(4);
+      setAutoEscalatedAt40(true);
+      soundEngine.playAutoDraftReveal();
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+      }
+      milestoneTimerRef.current = window.setTimeout(() => {
+        milestoneTimerRef.current = null;
+        setDrawerOpen(true);
+      }, 220);
+    }
+
+    // 60x milestone: Open "Bro, you should talk to someone." + Friend Share Card modal
+    if (nextSessionImpacts === CHECK_IN_MODAL_HITS && !checkInTriggeredRef.current) {
+      checkInTriggeredRef.current = true;
+      clearAllPings();
+      setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
+      soundEngine.playCheckInChime();
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+      }
+      milestoneTimerRef.current = window.setTimeout(() => {
+        milestoneTimerRef.current = null;
+        setCheckInOpen(true);
+      }, 220);
+    }
+
     if (now - lastGlobalPressAtRef.current >= PRESS_SOCKET_COOLDOWN_MS) {
       lastGlobalPressAtRef.current = now;
       setOptimisticQuitDelta((d) => d + 1);
       void realtimeClientRef.current?.sendPress(culprit);
     }
-  }, [culprit, fired]);
+  }, [clearAllPings, culprit, fired]);
+
+  const handleResetDesk = useCallback(() => {
+    deskHitsRef.current = 0;
+    setDeskHits(0);
+    setImpactSeq(0);
+    soundEngine.playDeskReset();
+  }, []);
+
+  const handleOpenUnhingedFromCheckIn = useCallback(() => {
+    setCheckInOpen(false);
+    setSpice(4);
+    setDrawerOpen(true);
+  }, []);
+
+  const handleResetDeskFromCheckIn = useCallback(() => {
+    setCheckInOpen(false);
+    handleResetDesk();
+  }, [handleResetDesk]);
 
   const handleSelectCulprit = useCallback((next: CulpritId | null) => {
     soundEngine.playChipToggle(next !== null);
@@ -267,10 +417,12 @@ export function App() {
                 coverOpen={coverOpen}
                 fired={fired}
                 localImpacts={sessionImpacts}
+                deskHits={deskHits}
                 impactSeq={impactSeq}
                 onOpenCover={handleOpenCover}
                 onCloseCover={handleCloseCover}
                 onPressQuit={handlePressQuit}
+                onResetDesk={handleResetDesk}
               />
 
               {/* BLOCK C: Unboxed Two-Counter Irony + Quiet Live Signal Log */}
@@ -310,7 +462,10 @@ export function App() {
       <ResignationDrawer
         fired={fired}
         drawerOpen={drawerOpen}
-        onOpenDrawer={() => setDrawerOpen(true)}
+        onOpenDrawer={() => {
+          clearAllPings();
+          setDrawerOpen(true);
+        }}
         onCloseDrawer={() => setDrawerOpen(false)}
         spice={spice}
         onChangeSpice={handleChangeSpice}
@@ -327,6 +482,20 @@ export function App() {
         wantToQuit24h={displayedQuit24h}
         hasSentEmail={localState.hasSentEmail}
         onConfirmSent={handleConfirmSent}
+        autoEscalatedAt40={autoEscalatedAt40}
+      />
+
+      {/* Hidden 20x Fake Office Calendar Ping */}
+      <OfficePingStack pings={activePings} onDismiss={handleDismissPing} />
+
+      {/* Hidden 60x "Bro, you should talk to someone." + Friend Share Card Modal */}
+      <CheckInModal
+        open={checkInOpen}
+        report={checkInReport}
+        isDeskShattered={deskHits >= SHATTER_HITS}
+        onClose={() => setCheckInOpen(false)}
+        onOpenUnhingedDraft={handleOpenUnhingedFromCheckIn}
+        onResetDesk={handleResetDeskFromCheckIn}
       />
     </div>
   );

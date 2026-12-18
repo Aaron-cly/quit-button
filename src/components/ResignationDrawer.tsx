@@ -27,6 +27,7 @@ interface ResignationDrawerProps {
   wantToQuit24h: number;
   hasSentEmail: boolean;
   onConfirmSent: () => void;
+  autoEscalatedAt40?: boolean;
 }
 
 export function ResignationDrawer({
@@ -49,6 +50,7 @@ export function ResignationDrawer({
   wantToQuit24h,
   hasSentEmail,
   onConfirmSent,
+  autoEscalatedAt40 = false,
 }: ResignationDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [showCustomReason, setShowCustomReason] = useState(false);
@@ -258,6 +260,23 @@ export function ResignationDrawer({
               }}
             >
               ✓ EJECTION CONFIRMED // GODSPEED. LOGGED TO GLOBAL BOARD.
+            </div>
+          )}
+
+          {/* Auto-Escalated at 40x Impacts Banner */}
+          {!hasSentEmail && autoEscalatedAt40 && (
+            <div
+              id="auto-escalated-banner"
+              role="status"
+              className="p-3 border font-ed-mono text-xs"
+              style={{
+                backgroundColor: 'rgba(255, 59, 31, 0.14)',
+                borderColor: 'var(--cp-accent)',
+                color: '#fca5a5',
+                borderRadius: 'var(--cp-radius)',
+              }}
+            >
+              40 IMPACTS LOGGED // SKIPPED STRAIGHT TO LEVEL 4: UNHINGED.
             </div>
           )}
 

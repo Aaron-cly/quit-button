@@ -85,11 +85,144 @@ class SoundEngine {
     }
   }
 
-  /** Slam QUIT button: 115 -> 36 Hz sine sub-thump (140ms) + 740 -> 180 Hz square snap (35ms) */
-  playSlam(): void {
-    this.vibrate([35, 20, 15]);
-    this.playTone('sine', 115, 36, 0.14, 0.36);
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.floor(ctx.sampleRate * 0.8);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private playNoiseBurst(
+    filterType: BiquadFilterType,
+    startFreq: number,
+    endFreq: number,
+    q: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec = 0,
+  ): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const startTime = ctx.currentTime + delaySec;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(Math.max(40, startFreq), startTime);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + durationSec);
+    filter.Q.setValueAtTime(q, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.008, durationSec * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + durationSec + 0.01);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    src.start(startTime, Math.random() * 0.2, durationSec + 0.02);
+    src.stop(startTime + durationSec + 0.025);
+  }
+
+  /**
+   * Slam QUIT button with escalating desk impact acoustics:
+   * - Hits 1-3: sub-thump + desk rattle + coffee slosh & ceramic mug clink
+   * - Hits 4-9: escalating wood crack / splinter snaps
+   * - Hit 10 (shatter): massive tabletop fracture crash + splinter cascade + ceramic break
+   * - Hits >10: rubble thud + loose debris rattle + USB spark snap
+   */
+  playSlam(deskHits = 1, shatterThreshold = 10): void {
+    const isShatterHit = deskHits === shatterThreshold;
+    const isPostShatter = deskHits > shatterThreshold;
+    const damageRatio = Math.min(1, Math.max(0, deskHits / shatterThreshold));
+
+    if (isShatterHit) {
+      this.vibrate([70, 25, 55, 20, 90]);
+      // Deep structural collapse boom
+      this.playTone('sine', 130, 24, 0.34, 0.48);
+      this.playTone('triangle', 95, 28, 0.28, 0.28, 0.02);
+      // Heavy wood split & splinter cascade
+      this.playNoiseBurst('bandpass', 1100, 180, 1.4, 0.22, 0.36, 0);
+      this.playNoiseBurst('bandpass', 2400, 420, 2.2, 0.14, 0.26, 0.045);
+      this.playNoiseBurst('bandpass', 1800, 310, 1.8, 0.16, 0.22, 0.105);
+      this.playNoiseBurst('lowpass', 620, 95, 0.9, 0.38, 0.26, 0.06);
+      // Ceramic mug shatter + metallic clatter
+      this.playTone('sine', 3420, 2150, 0.075, 0.11, 0.05);
+      this.playTone('sine', 4280, 2800, 0.06, 0.09, 0.09);
+      this.playTone('triangle', 2650, 1600, 0.08, 0.08, 0.13);
+      // USB snap spark
+      this.playNoiseBurst('highpass', 3600, 5200, 1.2, 0.055, 0.12, 0.16);
+      return;
+    }
+
+    if (isPostShatter) {
+      this.vibrate([28, 18, 20]);
+      // Hollow rubble thud + shifting wood slabs + spark
+      this.playTone('sine', 96, 30, 0.15, 0.34);
+      this.playTone('square', 680, 160, 0.032, 0.11);
+      this.playNoiseBurst('bandpass', 900, 240, 1.8, 0.11, 0.14, 0.02);
+      this.playNoiseBurst('highpass', 3400, 4800, 1.4, 0.04, 0.07, 0.05);
+      return;
+    }
+
+    // Standard escalating slam
+    this.vibrate(deskHits >= 4 ? [42, 18, 25] : [35, 20, 15]);
+    this.playTone('sine', 115 + damageRatio * 18, 36 - damageRatio * 8, 0.14 + damageRatio * 0.05, 0.36 + damageRatio * 0.06);
     this.playTone('square', 740, 180, 0.035, 0.12);
+
+    // Desk item rattle & ceramic mug clink
+    this.playNoiseBurst('bandpass', 1400, 620, 2.0, 0.065, 0.06 + damageRatio * 0.06, 0.02);
+    if (deskHits <= 6) {
+      // Mug clink on coaster / desk
+      this.playTone('sine', 2180 - deskHits * 70, 1860, 0.042, 0.055, 0.025);
+      // Coffee splash / slosh sweep
+      this.playNoiseBurst('bandpass', 950, 380, 1.2, 0.09, 0.065, 0.03);
+    }
+
+    // Progressive wood cracking sounds from hit 4..9
+    if (deskHits >= 4) {
+      const crackIntensity = (deskHits - 3) / (shatterThreshold - 4);
+      this.playNoiseBurst(
+        'bandpass',
+        1650 - crackIntensity * 500,
+        280,
+        2.6,
+        0.08 + crackIntensity * 0.07,
+        0.13 + crackIntensity * 0.16,
+        0.015,
+      );
+      // Secondary splinter snap on heavy hits
+      if (deskHits >= 6) {
+        this.playNoiseBurst(
+          'bandpass',
+          2300,
+          520,
+          3.1,
+          0.06 + crackIntensity * 0.05,
+          0.11 + crackIntensity * 0.12,
+          0.065,
+        );
+      }
+    }
+  }
+
+  /** Crisp thump when swapping in a fresh intact desk */
+  playDeskReset(): void {
+    this.vibrate(15);
+    this.playTone('triangle', 240, 480, 0.07, 0.12);
+    this.playTone('sine', 520, 660, 0.08, 0.1, 0.05);
   }
 
   /** Toggle culprit chip: Sine detent click (860 Hz select / 540 Hz deselect, 25ms) */
@@ -163,6 +296,28 @@ class SoundEngine {
     this.vibrate([40, 40, 80]);
     this.playTone('triangle', 523.25, 523.25, 0.24, 0.18, 0);
     this.playTone('triangle', 783.99, 783.99, 0.36, 0.2, 0.1);
+  }
+
+  /** Fake Office Calendar / Chat Ping (20x milestone): crisp two-note notification pop */
+  playOfficePing(): void {
+    this.vibrate([18, 35, 18]);
+    this.playTone('sine', 784, 784, 0.09, 0.13, 0);
+    this.playTone('sine', 1046.5, 1046.5, 0.14, 0.14, 0.085);
+  }
+
+  /** Auto-Open Level 4 Unhinged Draft (40x milestone): decisive upward synth cue */
+  playAutoDraftReveal(): void {
+    this.vibrate([25, 30, 50]);
+    this.playTone('triangle', 330, 330, 0.11, 0.14, 0);
+    this.playTone('triangle', 440, 440, 0.11, 0.14, 0.075);
+    this.playTone('triangle', 659.25, 659.25, 0.22, 0.16, 0.15);
+  }
+
+  /** Wellness Check-In Modal (60x milestone): dry deadpan two-tone alert chime */
+  playCheckInChime(): void {
+    this.vibrate([30, 45, 30]);
+    this.playTone('triangle', 587.33, 587.33, 0.18, 0.15, 0);
+    this.playTone('triangle', 440, 440, 0.28, 0.16, 0.14);
   }
 }
 
