@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   DESK_SLABS,
   FAULT_RAYS,
+  LOOSE_LEAVES,
+  POPPED_KEYCAPS,
   SHATTER_HITS,
   buildImpactParticles,
   computeDeskVisualState,
   getCrackRayPath,
+  getLooseLeafTransform,
+  getPoppedKeycapTransform,
+  getSlabTransform,
+  getSoilCrumbOffset,
 } from '../lib/deskPhysics';
 
 describe('deskPhysics', () => {
@@ -83,5 +89,93 @@ describe('deskPhysics', () => {
     expect(shatterBurst.some((p) => p.kind === 'ceramic')).toBe(true);
     expect(shatterBurst.some((p) => p.kind === 'spark')).toBe(true);
     expect(shatterBurst.length).toBeGreaterThan(cracked.length);
+  });
+
+  it('keeps jostling every desk item on post-shatter hits well past hit 18', () => {
+    const atShatter = computeDeskVisualState(SHATTER_HITS);
+    const hit11 = computeDeskVisualState(SHATTER_HITS + 1);
+    const hit12 = computeDeskVisualState(SHATTER_HITS + 2);
+    const hit25 = computeDeskVisualState(25);
+    const hit26 = computeDeskVisualState(26);
+    const hit60 = computeDeskVisualState(60);
+    const hit61 = computeDeskVisualState(61);
+
+    const itemKeys = [
+      'monitor',
+      'monitorSticky',
+      'keyboard',
+      'mouse',
+      'coaster',
+      'mug',
+      'stickyNote',
+      'pen',
+      'notepad',
+      'loosePage',
+      'succulent',
+      'buttonHousing',
+    ] as const;
+
+    for (const key of itemKeys) {
+      // Moves off the exact hit-10 shatter rest pose on hit 11
+      expect(hit11.items[key]).not.toEqual(atShatter.items[key]);
+      // Consecutive hits keep moving in x, y, and rotation even at 25->26 and 60->61
+      expect(hit12.items[key]).not.toEqual(hit11.items[key]);
+      expect(hit26.items[key].x).not.toBeCloseTo(hit25.items[key].x, 4);
+      expect(hit26.items[key].y).not.toBeCloseTo(hit25.items[key].y, 4);
+      expect(hit26.items[key].rotate).not.toBeCloseTo(hit25.items[key].rotate, 4);
+      expect(hit61.items[key]).not.toEqual(hit60.items[key]);
+    }
+  });
+
+  it('keeps post-shatter item displacements bounded even at high hit counts', () => {
+    const baseline = computeDeskVisualState(SHATTER_HITS);
+    for (const hits of [11, 20, 40, 60, 100, 250]) {
+      const state = computeDeskVisualState(hits);
+      expect(Math.abs(state.items.keyboard.x - baseline.items.keyboard.x)).toBeLessThanOrEqual(8);
+      expect(Math.abs(state.items.keyboard.y - baseline.items.keyboard.y)).toBeLessThanOrEqual(6);
+      expect(Math.abs(state.items.pen.x - baseline.items.pen.x)).toBeLessThanOrEqual(13);
+      expect(Math.abs(state.items.pen.y - baseline.items.pen.y)).toBeLessThanOrEqual(11);
+      expect(Math.abs(state.items.mug.x - baseline.items.mug.x)).toBeLessThanOrEqual(10);
+      expect(Math.abs(state.items.loosePage.x - baseline.items.loosePage.x)).toBeLessThanOrEqual(14);
+      expect(Math.abs(state.items.buttonHousing.x - baseline.items.buttonHousing.x)).toBeLessThanOrEqual(3);
+      expect(Math.abs(state.items.buttonHousing.y - baseline.items.buttonHousing.y)).toBeLessThanOrEqual(2.5);
+    }
+  });
+
+  it('shifts fractured slabs, popped keycaps, soil crumbs, and loose leaves on post-shatter hits', () => {
+    const slab0 = DESK_SLABS[0];
+    const slabAt10 = getSlabTransform(slab0, 0, SHATTER_HITS);
+    expect(slabAt10).toEqual({
+      x: slab0.shatterX,
+      y: slab0.shatterY,
+      rotate: slab0.shatterRotate,
+      scale: slab0.shatterScale,
+    });
+    const slabAt11 = getSlabTransform(slab0, 0, SHATTER_HITS + 1);
+    const slabAt40 = getSlabTransform(slab0, 0, 40);
+    expect(slabAt11).not.toEqual(slabAt10);
+    expect(slabAt40).not.toEqual(slabAt11);
+
+    const key0 = POPPED_KEYCAPS[0];
+    const keyAt10 = getPoppedKeycapTransform(key0, 0, SHATTER_HITS);
+    expect(keyAt10).toEqual({ x: key0.x + 6, y: key0.y + 7, rotate: key0.rotate + 22 });
+    const keyAt11 = getPoppedKeycapTransform(key0, 0, SHATTER_HITS + 1);
+    const keyAt12 = getPoppedKeycapTransform(key0, 0, SHATTER_HITS + 2);
+    expect(keyAt11).not.toEqual(keyAt10);
+    expect(keyAt12).not.toEqual(keyAt11);
+
+    const crumbAt10 = getSoilCrumbOffset(0, SHATTER_HITS);
+    expect(crumbAt10).toEqual({ x: 12, y: 10 });
+    expect(getSoilCrumbOffset(0, SHATTER_HITS + 1)).not.toEqual(crumbAt10);
+
+    const leaf0 = LOOSE_LEAVES[0];
+    const leafAt10 = getLooseLeafTransform(leaf0, 0, SHATTER_HITS);
+    expect(leafAt10).toEqual({
+      x: leaf0.x + 10,
+      y: leaf0.y + 12,
+      rotate: leaf0.rotate,
+      scale: leaf0.scale,
+    });
+    expect(getLooseLeafTransform(leaf0, 0, SHATTER_HITS + 1)).not.toEqual(leafAt10);
   });
 });

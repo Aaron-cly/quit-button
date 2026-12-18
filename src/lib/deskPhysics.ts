@@ -537,6 +537,38 @@ function hitJitter(hits: number, seed: number): number {
   return Math.sin(hits * 2.37 + seed * 1.91) * 1.4;
 }
 
+/**
+ * Bounded deterministic multi-harmonic wave in [-1, 1] for post-shatter rubble motion.
+ * Uses two incommensurate frequencies so consecutive slams visibly shift items without
+ * drifting off-stage or locking into a short loop, even past 60+ hits.
+ */
+function rubbleWave(postHits: number, seed: number): number {
+  if (postHits <= 0) return 0;
+  return (
+    Math.sin(postHits * 2.13 + seed * 1.73) * 0.65 +
+    Math.cos(postHits * 3.47 + seed * 2.91) * 0.35
+  );
+}
+
+function rubbleShift(
+  postHits: number,
+  seed: number,
+  ampX: number,
+  ampY: number,
+  ampRot: number,
+  biasX = 0,
+  biasY = 0,
+): { x: number; y: number; rotate: number } {
+  if (postHits <= 0) {
+    return { x: 0, y: 0, rotate: 0 };
+  }
+  return {
+    x: biasX + rubbleWave(postHits, seed) * ampX,
+    y: biasY + rubbleWave(postHits, seed + 37.3) * ampY,
+    rotate: rubbleWave(postHits, seed + 73.7) * ampRot,
+  };
+}
+
 export function getDamageStage(hits: number): DeskDamageStage {
   if (hits <= 0) return 'intact';
   if (hits <= 1) return 'rattled';
@@ -557,14 +589,86 @@ function makeTransform(x: number, y: number, rotate: number, scale?: number): It
     : { x: z(x), y: z(y), rotate: z(rotate) };
 }
 
+/** Compute transform for a fractured desk slab (pre-split on hits 8-9, shattered + rubble jostle on 10+) */
+export function getSlabTransform(
+  slab: SlabDefinition,
+  index: number,
+  rawHits: number,
+): { x: number; y: number; rotate: number; scale: number } {
+  const hits = Math.max(0, Math.floor(rawHits));
+  if (hits < SHATTER_HITS) {
+    return {
+      x: z(slab.preSplitX),
+      y: z(slab.preSplitY),
+      rotate: z(slab.preSplitRotate),
+      scale: 0.996,
+    };
+  }
+  const postHits = hits - SHATTER_HITS;
+  const shift = rubbleShift(postHits, 101 + index * 11, 3, 3, 1.6);
+  return {
+    x: z(slab.shatterX + shift.x),
+    y: z(slab.shatterY + shift.y),
+    rotate: z(slab.shatterRotate + shift.rotate),
+    scale: slab.shatterScale,
+  };
+}
+
+/** Compute world transform for a popped mechanical keycap, including post-shatter skittering */
+export function getPoppedKeycapTransform(
+  keycap: PoppedKeycap,
+  index: number,
+  rawHits: number,
+): ItemTransform {
+  const hits = Math.max(0, Math.floor(rawHits));
+  const isShattered = hits >= SHATTER_HITS;
+  const postHits = isShattered ? hits - SHATTER_HITS : 0;
+  const shift = rubbleShift(postHits, 201 + index * 13, 9, 8, 32);
+  return makeTransform(
+    keycap.x + (isShattered ? 6 : 0) + shift.x,
+    keycap.y + (isShattered ? 7 : 0) + shift.y,
+    keycap.rotate + (isShattered ? 22 : 0) + shift.rotate,
+  );
+}
+
+/** Compute CSS translation offset for a spilled soil crumb, including post-shatter scatter */
+export function getSoilCrumbOffset(index: number, rawHits: number): { x: number; y: number } {
+  const hits = Math.max(0, Math.floor(rawHits));
+  const isShattered = hits >= SHATTER_HITS;
+  const postHits = isShattered ? hits - SHATTER_HITS : 0;
+  const shift = rubbleShift(postHits, 301 + index * 7, 4, 4, 0);
+  return {
+    x: z((isShattered ? 12 : 0) + shift.x),
+    y: z((isShattered ? 10 : 0) + shift.y),
+  };
+}
+
+/** Compute world transform for a loose succulent leaf, including post-shatter scatter */
+export function getLooseLeafTransform(
+  leaf: LooseLeaf,
+  index: number,
+  rawHits: number,
+): ItemTransform {
+  const hits = Math.max(0, Math.floor(rawHits));
+  const isShattered = hits >= SHATTER_HITS;
+  const postHits = isShattered ? hits - SHATTER_HITS : 0;
+  const shift = rubbleShift(postHits, 401 + index * 17, 7, 7, 22);
+  return makeTransform(
+    leaf.x + (isShattered ? 10 : 0) + shift.x,
+    leaf.y + (isShattered ? 12 : 0) + shift.y,
+    leaf.rotate + shift.rotate,
+    leaf.scale,
+  );
+}
+
 export function computeDeskVisualState(rawHits: number): DeskVisualState {
   const hits = Math.max(0, Math.floor(rawHits));
   const clamped = Math.min(hits, SHATTER_HITS);
   const progress = clamped / SHATTER_HITS;
   const stage = getDamageStage(hits);
   const isShattered = hits >= SHATTER_HITS;
-  // Post-shatter hits still add a tiny extra wobble in the rubble
-  const postRubble = isShattered ? Math.min(hits - SHATTER_HITS, 8) : 0;
+  // Unbounded post-shatter hit counter drives bounded rubble jostling on every click past shatter
+  const postHits = isShattered ? hits - SHATTER_HITS : 0;
 
   // Escalating shake intensity on each click
   const shakeAmpPx = isShattered
@@ -586,13 +690,15 @@ export function computeDeskVisualState(rawHits: number): DeskVisualState {
   const pre = Math.min(hits, SHATTER_HITS - 1);
   const shatterBoost = isShattered ? 1 : 0;
 
+  const monitorRubble = rubbleShift(postHits, 11, 5, 3, 3.5, 0, 1.5);
   const monitor = makeTransform(
-    -(pre * 0.7) + hitJitter(hits, 1) * 0.5 - shatterBoost * 6,
-    -(pre * 0.45) - shatterBoost * 5,
-    -(pre * 0.35) - shatterBoost * 3.8 + hitJitter(postRubble, 11) * 0.4,
+    -(pre * 0.7) + hitJitter(clamped, 1) * 0.5 - shatterBoost * 6 + monitorRubble.x,
+    -(pre * 0.45) - shatterBoost * 5 + monitorRubble.y,
+    -(pre * 0.35) - shatterBoost * 3.8 + monitorRubble.rotate,
   );
 
   // Monitor sticky note tilts on hits 1-2, then detaches & flutters onto the desk at hit 3+
+  const monitorStickyRubble = rubbleShift(postHits, 12, 12, 9, 18);
   const monitorSticky: ItemTransform =
     hits === 0
       ? { x: 0, y: 0, rotate: 0 }
@@ -601,75 +707,85 @@ export function computeDeskVisualState(rawHits: number): DeskVisualState {
         : hits === 2
           ? { x: 5, y: 8, rotate: 19 }
           : makeTransform(
-              -18 - pre * 1.4 - shatterBoost * 14 + hitJitter(hits, 2),
-              26 + pre * 2.1 + shatterBoost * 16,
-              28 + pre * 4.2 + shatterBoost * 24,
+              -18 - pre * 1.4 - shatterBoost * 14 + hitJitter(clamped, 2) + monitorStickyRubble.x,
+              26 + pre * 2.1 + shatterBoost * 16 + monitorStickyRubble.y,
+              28 + pre * 4.2 + shatterBoost * 24 + monitorStickyRubble.rotate,
             );
 
+  const keyboardRubble = rubbleShift(postHits, 13, 7, 5, 5);
   const keyboard = makeTransform(
-    -(pre * 1.45) + hitJitter(hits, 3) - shatterBoost * 12,
-    -(pre * 1.1) - shatterBoost * 9,
-    -(pre * 1.15) - shatterBoost * 7.5 + hitJitter(postRubble, 12) * 0.5,
+    -(pre * 1.45) + hitJitter(clamped, 3) - shatterBoost * 12 + keyboardRubble.x,
+    -(pre * 1.1) - shatterBoost * 9 + keyboardRubble.y,
+    -(pre * 1.15) - shatterBoost * 7.5 + keyboardRubble.rotate,
   );
 
+  const mouseRubble = rubbleShift(postHits, 14, 9, 9, 18, -3, 0);
   const mouse = makeTransform(
-    pre * 2.1 + hitJitter(hits, 4) + shatterBoost * 14,
-    -(pre * 0.9) - shatterBoost * 11,
-    pre * 3.8 + shatterBoost * 26 + hitJitter(postRubble, 13) * 0.8,
+    pre * 2.1 + hitJitter(clamped, 4) + shatterBoost * 14 + mouseRubble.x,
+    -(pre * 0.9) - shatterBoost * 11 + mouseRubble.y,
+    pre * 3.8 + shatterBoost * 26 + mouseRubble.rotate,
   );
 
+  const coasterRubble = rubbleShift(postHits, 15, 7, 7, 14, 3, 0);
   const coaster = makeTransform(
-    -(pre * 0.85) + hitJitter(hits, 5) * 0.5 - shatterBoost * 14,
-    pre * 0.45 + shatterBoost * 5,
-    -(pre * 1.1) - shatterBoost * 6,
+    -(pre * 0.85) + hitJitter(clamped, 5) * 0.5 - shatterBoost * 14 + coasterRubble.x,
+    pre * 0.45 + shatterBoost * 5 + coasterRubble.y,
+    -(pre * 1.1) - shatterBoost * 6 + coasterRubble.rotate,
   );
 
   // Mug slides off coaster starting hit 2, tips hard on hit 4+, tumbles on shatter
+  const mugRubble = rubbleShift(postHits, 16, 9, 8, 22);
   const mug =
     hits === 0
       ? { x: 0, y: 0, rotate: 0 }
       : makeTransform(
-          pre * 1.7 + (hits >= 4 ? 7 : 0) + hitJitter(hits, 6) - shatterBoost * 18,
-          pre * 2.2 + (hits >= 4 ? 5 : 0) + shatterBoost * 14,
-          pre * 4.5 + (hits >= 4 ? 14 : 0) + shatterBoost * 34 + hitJitter(postRubble, 14),
+          pre * 1.7 + (hits >= 4 ? 7 : 0) + hitJitter(clamped, 6) - shatterBoost * 18 + mugRubble.x,
+          pre * 2.2 + (hits >= 4 ? 5 : 0) + shatterBoost * 14 + mugRubble.y,
+          pre * 4.5 + (hits >= 4 ? 14 : 0) + shatterBoost * 34 + mugRubble.rotate,
         );
 
+  const stickyNoteRubble = rubbleShift(postHits, 17, 8, 7, 16, 4, 0);
   const stickyNote = makeTransform(
-    -(pre * 1.1) + hitJitter(hits, 7) - shatterBoost * 15,
-    pre * 1.35 + shatterBoost * 14,
-    -(pre * 2.1) - shatterBoost * 16 + hitJitter(postRubble, 15) * 0.7,
+    -(pre * 1.1) + hitJitter(clamped, 7) - shatterBoost * 15 + stickyNoteRubble.x,
+    pre * 1.35 + shatterBoost * 14 + stickyNoteRubble.y,
+    -(pre * 2.1) - shatterBoost * 16 + stickyNoteRubble.rotate,
   );
 
   // Ballpoint pen rolls noticeably on every single click toward the front edge
+  const penRubble = rubbleShift(postHits, 18, 12, 7, 28, 0, -3);
   const pen = makeTransform(
-    -(pre * 2.4) + hitJitter(hits, 8) - shatterBoost * 12,
-    pre * 3.4 + shatterBoost * 19,
-    pre * 7.2 + shatterBoost * 38 + hitJitter(postRubble, 16),
+    -(pre * 2.4) + hitJitter(clamped, 8) - shatterBoost * 12 + penRubble.x,
+    pre * 3.4 + shatterBoost * 19 + penRubble.y,
+    pre * 7.2 + shatterBoost * 38 + penRubble.rotate,
   );
 
+  const notepadRubble = rubbleShift(postHits, 19, 7, 8, 11, -4, 0);
   const notepad = makeTransform(
-    pre * 1.85 + hitJitter(hits, 9) + shatterBoost * 17,
-    pre * 1.1 + shatterBoost * 10,
-    pre * 2.2 + shatterBoost * 12 + hitJitter(postRubble, 17) * 0.5,
+    pre * 1.85 + hitJitter(clamped, 9) + shatterBoost * 17 + notepadRubble.x,
+    pre * 1.1 + shatterBoost * 10 + notepadRubble.y,
+    pre * 2.2 + shatterBoost * 12 + notepadRubble.rotate,
   );
 
+  const loosePageRubble = rubbleShift(postHits, 20, 10, 9, 18, 3, 0);
   const loosePage: ItemTransform & { visible: boolean } = {
     visible: hits >= 6,
-    x: hits >= 6 ? -24 - (pre - 6) * 5 - shatterBoost * 14 : 0,
-    y: hits >= 6 ? 18 + (pre - 6) * 4 + shatterBoost * 12 : 0,
-    rotate: hits >= 6 ? -18 - (pre - 6) * 6 - shatterBoost * 19 : 0,
+    x: hits >= 6 ? z(-24 - (pre - 6) * 5 - shatterBoost * 14 + loosePageRubble.x) : 0,
+    y: hits >= 6 ? z(18 + (pre - 6) * 4 + shatterBoost * 12 + loosePageRubble.y) : 0,
+    rotate: hits >= 6 ? z(-18 - (pre - 6) * 6 - shatterBoost * 19 + loosePageRubble.rotate) : 0,
   };
 
+  const succulentRubble = rubbleShift(postHits, 21, 6, 6, 16, -4, -3);
   const succulent = makeTransform(
-    pre * 1.55 + hitJitter(hits, 10) + shatterBoost * 15,
-    pre * 1.65 + shatterBoost * 15,
-    -(pre * 3.2) - shatterBoost * 24 + hitJitter(postRubble, 18) * 0.8,
+    pre * 1.55 + hitJitter(clamped, 10) + shatterBoost * 15 + succulentRubble.x,
+    pre * 1.65 + shatterBoost * 15 + succulentRubble.y,
+    -(pre * 3.2) - shatterBoost * 24 + succulentRubble.rotate,
   );
 
+  const buttonRubble = rubbleShift(postHits, 22, 2.5, 2, 2.2);
   const buttonHousing = makeTransform(
-    isShattered ? -3 + hitJitter(postRubble, 19) * 0.4 : hitJitter(hits, 20) * 0.4,
-    isShattered ? 6 : 0,
-    isShattered ? -4.2 + hitJitter(postRubble, 21) * 0.4 : hits >= 8 ? -1.4 : 0,
+    isShattered ? -3 + buttonRubble.x : hitJitter(clamped, 20) * 0.4,
+    isShattered ? 6 + buttonRubble.y : 0,
+    isShattered ? -4.2 + buttonRubble.rotate : hits >= 8 ? -1.4 : 0,
     isShattered ? 0.96 : 1,
   );
 

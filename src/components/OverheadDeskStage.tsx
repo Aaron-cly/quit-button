@@ -12,6 +12,10 @@ import {
   buildImpactParticles,
   computeDeskVisualState,
   getCrackRayPath,
+  getLooseLeafTransform,
+  getPoppedKeycapTransform,
+  getSlabTransform,
+  getSoilCrumbOffset,
 } from '../lib/deskPhysics';
 
 interface OverheadDeskStageProps {
@@ -224,17 +228,14 @@ export function OverheadDeskStage({
             <use href="#desk-surface-art" />
           ) : (
             <g>
-              {DESK_SLABS.map((slab) => {
-                const tx = desk.isShattered ? slab.shatterX : slab.preSplitX;
-                const ty = desk.isShattered ? slab.shatterY : slab.preSplitY;
-                const rot = desk.isShattered ? slab.shatterRotate : slab.preSplitRotate;
-                const sc = desk.isShattered ? slab.shatterScale : 0.996;
+              {DESK_SLABS.map((slab, idx) => {
+                const t = getSlabTransform(slab, idx, deskHits);
                 return (
                   <g
                     key={slab.id}
                     className="desk-slab"
                     style={{
-                      transform: `translate(${tx}px, ${ty}px) rotate(${rot}deg) scale(${sc})`,
+                      transform: `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) rotate(${t.rotate.toFixed(1)}deg) scale(${t.scale})`,
                       transformOrigin: `${slab.originX}px ${slab.originY}px`,
                       filter: desk.isShattered ? 'url(#slab-shadow)' : undefined,
                     }}
@@ -698,62 +699,71 @@ export function OverheadDeskStage({
           </g>
 
           {/* Loose popped keycaps scattered on the desk */}
-          {poppedKeycaps.map((k) => (
-            <g
-              key={k.id}
-              className="desk-item-drift"
-              style={{
-                transform: `translate(${k.x + (desk.isShattered ? 6 : 0)}px, ${k.y + (desk.isShattered ? 7 : 0)}px) rotate(${k.rotate + (desk.isShattered ? 22 : 0)}deg)`,
-                transformOrigin: `${k.socketW / 2}px ${k.socketH / 2}px`,
-              }}
-            >
-              <rect x="2" y="2.5" width={k.socketW} height={k.socketH} rx="2.5" fill="rgba(0,0,0,0.34)" />
-              <rect
-                x="0"
-                y="0"
-                width={k.socketW}
-                height={k.socketH}
-                rx="2.5"
-                fill={k.color}
-                stroke="var(--obj-stroke)"
-                strokeWidth="0.9"
-              />
-            </g>
-          ))}
+          {poppedKeycaps.map((k, idx) => {
+            const t = getPoppedKeycapTransform(k, idx, deskHits);
+            return (
+              <g
+                key={k.id}
+                className="desk-item-drift"
+                style={{
+                  transform: `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) rotate(${t.rotate.toFixed(1)}deg)`,
+                  transformOrigin: `${k.socketW / 2}px ${k.socketH / 2}px`,
+                }}
+              >
+                <rect x="2" y="2.5" width={k.socketW} height={k.socketH} rx="2.5" fill="rgba(0,0,0,0.34)" />
+                <rect
+                  x="0"
+                  y="0"
+                  width={k.socketW}
+                  height={k.socketH}
+                  rx="2.5"
+                  fill={k.color}
+                  stroke="var(--obj-stroke)"
+                  strokeWidth="0.9"
+                />
+              </g>
+            );
+          })}
 
           {/* Monitor Sticky Note (tilts on hits 1-2, detaches & lands on desk hit 3+) */}
           <g className="desk-item-drift" style={driftStyle(desk.items.monitorSticky, '315px 16px')}>
-            <g transform="translate(296, 4) rotate(5)">
-              <rect x="2" y="2" width="38" height="24" rx="2" fill="rgba(0,0,0,0.22)" />
-              <rect
-                x="0"
-                y="0"
-                width="38"
-                height="24"
-                rx="2"
-                fill="var(--sticky-bg)"
-                stroke="rgba(0,0,0,0.16)"
-                strokeWidth="0.9"
-              />
-              <line
-                x1="6"
-                y1="10"
-                x2="28"
-                y2="10"
-                stroke="var(--sticky-ink)"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <line
-                x1="6"
-                y1="16"
-                x2="20"
-                y2="16"
-                stroke="var(--sticky-ink)"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                opacity="0.65"
-              />
+            <g
+              key={impactSeq}
+              className={impactSeq > 0 && deskHits >= 3 ? 'item-hop-hit' : ''}
+              style={hopStyle(2.5, -3.5, hopAmp)}
+            >
+              <g transform="translate(296, 4) rotate(5)">
+                <rect x="2" y="2" width="38" height="24" rx="2" fill="rgba(0,0,0,0.22)" />
+                <rect
+                  x="0"
+                  y="0"
+                  width="38"
+                  height="24"
+                  rx="2"
+                  fill="var(--sticky-bg)"
+                  stroke="rgba(0,0,0,0.16)"
+                  strokeWidth="0.9"
+                />
+                <line
+                  x1="6"
+                  y1="10"
+                  x2="28"
+                  y2="10"
+                  stroke="var(--sticky-ink)"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="6"
+                  y1="16"
+                  x2="20"
+                  y2="16"
+                  stroke="var(--sticky-ink)"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  opacity="0.65"
+                />
+              </g>
             </g>
           </g>
 
@@ -781,35 +791,37 @@ export function OverheadDeskStage({
 
           {/* Cork Coaster (moves independently from mug so mug slides off!) */}
           <g className="desk-item-drift" style={driftStyle(desk.items.coaster, '67px 219px')}>
-            <g transform="translate(22, 174)">
-              <circle cx="48" cy="48" r="39" fill="rgba(0,0,0,0.24)" />
-              <circle
-                cx="45"
-                cy="45"
-                r="39"
-                fill="var(--coaster)"
-                stroke="var(--obj-stroke)"
-                strokeWidth="1.4"
-              />
-              <circle
-                cx="45"
-                cy="45"
-                r="34"
-                stroke="rgba(255,255,255,0.16)"
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              />
-              {/* Coffee ring left behind on coaster once mug slides away */}
-              {deskHits >= 2 && (
+            <g key={impactSeq} className={impactSeq > 0 ? 'item-hop-hit' : ''} style={hopStyle(-3.5, -1.5, hopAmp)}>
+              <g transform="translate(22, 174)">
+                <circle cx="48" cy="48" r="39" fill="rgba(0,0,0,0.24)" />
                 <circle
                   cx="45"
                   cy="45"
-                  r="27"
-                  stroke="var(--coffee-spill)"
-                  strokeWidth="2.2"
-                  opacity="0.58"
+                  r="39"
+                  fill="var(--coaster)"
+                  stroke="var(--obj-stroke)"
+                  strokeWidth="1.4"
                 />
-              )}
+                <circle
+                  cx="45"
+                  cy="45"
+                  r="34"
+                  stroke="rgba(255,255,255,0.16)"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                />
+                {/* Coffee ring left behind on coaster once mug slides away */}
+                {deskHits >= 2 && (
+                  <circle
+                    cx="45"
+                    cy="45"
+                    r="27"
+                    stroke="var(--coffee-spill)"
+                    strokeWidth="2.2"
+                    opacity="0.58"
+                  />
+                )}
+              </g>
             </g>
           </g>
 
@@ -969,27 +981,29 @@ export function OverheadDeskStage({
           {/* Torn loose notepad page drifting out at hit 6+ */}
           {desk.items.loosePage.visible && (
             <g className="desk-item-drift" style={driftStyle(desk.items.loosePage, '380px 230px')}>
-              <g transform="translate(342, 174)">
-                <rect x="3" y="4" width="84" height="104" rx="3" fill="rgba(0,0,0,0.22)" />
-                <rect
-                  x="0"
-                  y="0"
-                  width="84"
-                  height="104"
-                  rx="3"
-                  fill="var(--paper-sheet)"
-                  stroke="var(--obj-stroke)"
-                  strokeWidth="1.2"
-                  opacity="0.94"
-                />
-                <g stroke="var(--paper-line)" strokeWidth="1">
-                  <line x1="8" y1="22" x2="74" y2="22" />
-                  <line x1="8" y1="38" x2="74" y2="38" />
-                  <line x1="8" y1="54" x2="74" y2="54" />
-                  <line x1="8" y1="70" x2="74" y2="70" />
+              <g key={impactSeq} className={impactSeq > 0 ? 'item-hop-hit' : ''} style={hopStyle(4, 2.5, hopAmp)}>
+                <g transform="translate(342, 174)">
+                  <rect x="3" y="4" width="84" height="104" rx="3" fill="rgba(0,0,0,0.22)" />
+                  <rect
+                    x="0"
+                    y="0"
+                    width="84"
+                    height="104"
+                    rx="3"
+                    fill="var(--paper-sheet)"
+                    stroke="var(--obj-stroke)"
+                    strokeWidth="1.2"
+                    opacity="0.94"
+                  />
+                  <g stroke="var(--paper-line)" strokeWidth="1">
+                    <line x1="8" y1="22" x2="74" y2="22" />
+                    <line x1="8" y1="38" x2="74" y2="38" />
+                    <line x1="8" y1="54" x2="74" y2="54" />
+                    <line x1="8" y1="70" x2="74" y2="70" />
+                  </g>
+                  <rect x="10" y="16" width="38" height="3.5" rx="1.5" fill="var(--obj-stroke)" opacity="0.36" />
+                  <rect x="10" y="32" width="52" height="3.5" rx="1.5" fill="var(--obj-stroke)" opacity="0.28" />
                 </g>
-                <rect x="10" y="16" width="38" height="3.5" rx="1.5" fill="var(--obj-stroke)" opacity="0.36" />
-                <rect x="10" y="32" width="52" height="3.5" rx="1.5" fill="var(--obj-stroke)" opacity="0.28" />
               </g>
             </g>
           )}
@@ -1037,32 +1051,49 @@ export function OverheadDeskStage({
           {/* Spilled Potting Soil Crumbs & Loose Succulent Leaves */}
           {soilCrumbs.length > 0 && (
             <g>
-              {soilCrumbs.map((crumb, i) => (
-                <circle
-                  key={`soil-${i}`}
-                  cx={crumb.cx + (desk.isShattered ? 12 : 0)}
-                  cy={crumb.cy + (desk.isShattered ? 10 : 0)}
-                  r={crumb.r}
-                  fill="var(--soil-crumb)"
-                  opacity="0.92"
-                />
-              ))}
-              {looseLeaves.map((leaf, i) => (
-                <g
-                  key={`leaf-${i}`}
-                  transform={`translate(${leaf.x + (desk.isShattered ? 10 : 0)}, ${leaf.y + (desk.isShattered ? 12 : 0)}) rotate(${leaf.rotate}) scale(${leaf.scale})`}
-                >
-                  <ellipse
-                    cx="0"
-                    cy="0"
-                    rx="6"
-                    ry="10"
-                    fill="var(--plant-leaf-1)"
-                    stroke="var(--obj-stroke)"
-                    strokeWidth="1"
-                  />
-                </g>
-              ))}
+              {soilCrumbs.map((crumb, i) => {
+                const offset = getSoilCrumbOffset(i, deskHits);
+                return (
+                  <g
+                    key={`soil-${i}`}
+                    className="desk-item-drift"
+                    style={{
+                      transform: `translate(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px)`,
+                    }}
+                  >
+                    <circle
+                      cx={crumb.cx}
+                      cy={crumb.cy}
+                      r={crumb.r}
+                      fill="var(--soil-crumb)"
+                      opacity="0.92"
+                    />
+                  </g>
+                );
+              })}
+              {looseLeaves.map((leaf, i) => {
+                const t = getLooseLeafTransform(leaf, i, deskHits);
+                return (
+                  <g
+                    key={`leaf-${i}`}
+                    className="desk-item-drift"
+                    style={{
+                      transform: `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) rotate(${t.rotate.toFixed(1)}deg) scale(${t.scale ?? leaf.scale})`,
+                      transformOrigin: '0px 0px',
+                    }}
+                  >
+                    <ellipse
+                      cx="0"
+                      cy="0"
+                      rx="6"
+                      ry="10"
+                      fill="var(--plant-leaf-1)"
+                      stroke="var(--obj-stroke)"
+                      strokeWidth="1"
+                    />
+                  </g>
+                );
+              })}
             </g>
           )}
 
