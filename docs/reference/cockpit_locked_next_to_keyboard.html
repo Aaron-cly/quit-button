@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Quit Button — Locked Visual Reference (Next to Keyboard · Overhead Desk)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped to .app-stage only (never overrides host :root) */
+    .app-stage {
+      --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", ui-serif, serif;
+      --f-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: var(--f-body);
+      transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+    }
+
+    /* Surface 1: 1in8b Dark Slate (Late-afternoon / Overtime Office — Default) */
+    .surface-dark {
+      --paper: #0D1316;
+      --wall-top: #10191E;
+      --wall-bottom: #0B1115;
+      --card: #141D21;
+      --card2: #1A2428;
+      --ink: #E1E9E6;
+      --ink2: #A3B2AF;
+      --ink3: #7E8E8A;
+      --rule: #263439;
+      --rule2: #1C272B;
+      --accent: #FF3B1F;
+      --accent-soft: rgba(255, 59, 31, 0.16);
+      --stamp: #4CC0AF;
+      --stamp-soft: rgba(76, 192, 175, 0.14);
+      --good: #5CC38B;
+      --warn: #E2B04C;
+      --shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 18px 40px -14px rgba(0, 0, 0, 0.75);
+
+      /* Button C Physical Desk Gadget Housing (Matte Graphite) */
+      --hw-well: #121518;
+      --hw-ring: #2E353C;
+      --hw-socket: #07090B;
+      --hw-chip-active-bg: #E1E9E6;
+      --hw-chip-active-ink: #0D1316;
+      --desk-pill-bg: rgba(13, 19, 22, 0.84);
+
+      /* Office Desk Scene Palette (Dark Overtime Walnut & Slate) */
+      --desk-wood: #28211C;
+      --desk-wood-grain: #1E1814;
+      --desk-front: #181310;
+      --desk-front-hi: #3B3129;
+      --desk-mat: #141E24;
+      --desk-mat-stitch: #283A44;
+      --desk-mat-border: #2D404B;
+      --desk-under: #090E11;
+      --obj-body: #1E2C34;
+      --obj-body-dark: #131C22;
+      --obj-body-hi: #2E414C;
+      --obj-stroke: #4D6672;
+      --obj-stroke-soft: #2C3E47;
+      --keycap: #283740;
+      --keycap-hi: #344752;
+      --keycap-mod: #1C272E;
+      --screen-glow: rgba(76, 192, 175, 0.16);
+      --mug-body: #E2EAE7;
+      --mug-shade: #B8C6C1;
+      --coaster: #6E4F38;
+      --coffee: #3D2315;
+      --paper-sheet: #DCE4E1;
+      --paper-line: #9AA9A4;
+      --sticky-bg: #E7BF5E;
+      --sticky-ink: #3E2D08;
+      --plant-pot: #B86B4B;
+      --plant-leaf-1: #3E9271;
+      --plant-leaf-2: #2B6A52;
+      --clock-face: #E4ECE9;
+      --clock-rim: #3E545E;
+      --clock-hand: #13212A;
+      --arm-spill: rgba(255, 59, 31, 0.34);
+    }
+
+    /* Surface 2: 1in8b Editorial Sage-Paper (Daylight Office) */
+    .surface-light {
+      --paper: #EBF0ED;
+      --wall-top: #F1F5F2;
+      --wall-bottom: #E4ECE8;
+      --card: #F7FAF8;
+      --card2: #EEF3F0;
+      --ink: #13212A;
+      --ink2: #4A5A61;
+      --ink3: #5F6E72;
+      --rule: #C7D2CE;
+      --rule2: #D4DFDB;
+      --accent: #D92B14;
+      --accent-soft: rgba(217, 43, 20, 0.10);
+      --stamp: #0F6E68;
+      --stamp-soft: #DCEDEA;
+      --good: #2B7A4E;
+      --warn: #A8730F;
+      --shadow: 0 2px 0 rgba(19, 33, 42, 0.06), 0 16px 34px -14px rgba(19, 33, 42, 0.22);
+
+      --hw-well: #171A1E;
+      --hw-ring: #30363E;
+      --hw-socket: #0B0D0F;
+      --hw-chip-active-bg: #13212A;
+      --hw-chip-active-ink: #F7FAF8;
+      --desk-pill-bg: rgba(247, 250, 248, 0.90);
+
+      --desk-wood: #D9C4A4;
+      --desk-wood-grain: #C8B08E;
+      --desk-front: #B89D7A;
+      --desk-front-hi: #EBDCBE;
+      --desk-mat: #DDE5E1;
+      --desk-mat-stitch: #AEBFB9;
+      --desk-mat-border: #B5C5BF;
+      --desk-under: #E1E8E4;
+      --obj-body: #F5F9F7;
+      --obj-body-dark: #CBD6D2;
+      --obj-body-hi: #FFFFFF;
+      --obj-stroke: #5A6E74;
+      --obj-stroke-soft: #A5B5B1;
+      --keycap: #F8FBF9;
+      --keycap-hi: #FFFFFF;
+      --keycap-mod: #DCE4E1;
+      --screen-glow: rgba(15, 110, 104, 0.14);
+      --mug-body: #FFFFFF;
+      --mug-shade: #D6E0DC;
+      --coaster: #C09A72;
+      --coffee: #56331F;
+      --paper-sheet: #FFFFFF;
+      --paper-line: #B3C2BD;
+      --sticky-bg: #F6DF7E;
+      --sticky-ink: #574208;
+      --plant-pot: #C87958;
+      --plant-leaf-1: #3E8465;
+      --plant-leaf-2: #2B624A;
+      --clock-face: #FFFFFF;
+      --clock-rim: #5A6E74;
+      --clock-hand: #13212A;
+      --arm-spill: rgba(217, 43, 20, 0.24);
+    }
+
+    .font-ed-display { font-family: var(--f-display); }
+    .font-ed-mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+    /* Locked Button C Seated Directly on Desk */
+    .cover-perspective { perspective: 760px; }
+
+    .desk-button-housing {
+      background: linear-gradient(165deg, #24292f 0%, var(--hw-well) 48%, #0c0e10 100%);
+      border: 1.5px solid var(--hw-ring);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+        0 6px 0 #090b0d,
+        0 18px 28px -4px rgba(0, 0, 0, 0.65);
+      transition: box-shadow 260ms ease, border-color 260ms ease;
+    }
+
+    .desk-button-housing.is-armed {
+      border-color: rgba(255, 69, 38, 0.65);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+        0 6px 0 #1b0c09,
+        0 0 42px -4px var(--arm-spill),
+        0 18px 30px -4px rgba(0, 0, 0, 0.72);
+    }
+
+    .acrylic-cover-c {
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transition: transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1), opacity 220ms ease;
+      background: linear-gradient(160deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.13) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.32);
+      border-radius: 20px;
+      backdrop-filter: blur(2.5px);
+      -webkit-backdrop-filter: blur(2.5px);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.38),
+        inset 0 -8px 18px rgba(0,0,0,0.35),
+        0 12px 26px rgba(0,0,0,0.52);
+    }
+
+    .acrylic-cover-c.is-open {
+      transform: rotateX(112deg) translateY(-10px);
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .abort-button-c {
+      background: radial-gradient(circle at 38% 30%, #ff4526, #c8230c 78%);
+      border-radius: 9999px;
+      box-shadow:
+        inset 0 3px 6px rgba(255,255,255,0.36),
+        inset 0 -6px 12px rgba(0,0,0,0.48),
+        0 7px 0 #591106,
+        0 12px 24px rgba(0,0,0,0.68);
+      transition: transform 65ms ease, box-shadow 65ms ease, filter 180ms ease;
+    }
+
+    .abort-button-c.is-armed {
+      box-shadow:
+        inset 0 3px 8px rgba(255,255,255,0.44),
+        inset 0 -6px 12px rgba(0,0,0,0.42),
+        0 7px 0 #661307,
+        0 0 36px rgba(255, 59, 31, 0.5),
+        0 12px 28px rgba(0,0,0,0.72);
+    }
+
+    .abort-button-c:active,
+    .abort-button-c.is-pressed {
+      transform: translateY(5px) scale(0.985);
+      box-shadow:
+        inset 0 2px 6px rgba(0,0,0,0.45),
+        0 2px 0 #591106,
+        0 0 46px rgba(255, 59, 31, 0.58),
+        0 4px 12px rgba(0,0,0,0.72);
+    }
+
+    .desk-armed-glow {
+      opacity: 0;
+      transition: opacity 280ms ease;
+      background: radial-gradient(circle at 50% 62%, var(--arm-spill) 0%, transparent 56%);
+    }
+    .desk-armed-glow.is-armed { opacity: 1; }
+
+    @keyframes steam-rise {
+      0% { transform: translateY(2px); opacity: 0.2; }
+      50% { transform: translateY(-4px); opacity: 0.8; }
+      100% { transform: translateY(-9px); opacity: 0.1; }
+    }
+    .steam-1 { animation: steam-rise 3.1s ease-in-out infinite; }
+    .steam-2 { animation: steam-rise 3.1s ease-in-out 1.3s infinite; }
+
+    @keyframes clock-second-tick {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .clock-second {
+      transform-origin: 48px 48px;
+      animation: clock-second-tick 60s steps(60) infinite;
+    }
+
+    @keyframes hardware-shake {
+      0% { transform: translate(0, 0); }
+      20% { transform: translate(-3px, 2px); }
+      45% { transform: translate(3px, -2px); }
+      70% { transform: translate(-2px, 1px); }
+      100% { transform: translate(0, 0); }
+    }
+    .shake-hit { animation: hardware-shake 160ms ease-out; }
+
+    @keyframes desk-jostle {
+      0% { transform: translateY(0); }
+      25% { transform: translateY(2px); }
+      60% { transform: translateY(-1px); }
+      100% { transform: translateY(0); }
+    }
+    .desk-jostle-hit { animation: desk-jostle 190ms ease-out; }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .dot-pulse { animation: pulse-dot 1.5s infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .steam-1, .steam-2, .clock-second, .dot-pulse, .shake-hit, .desk-jostle-hit {
+        animation: none !important;
+      }
+    }
+
+    .drawer-sheet {
+      transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+
+    /* View 2 Drawer uses preserved Hardware Minimal (C) dark palette */
+    .drawer-c {
+      --cp-bg: #111214;
+      --cp-panel: #181a1d;
+      --cp-panel-2: #202327;
+      --cp-border: #2a2d32;
+      --cp-border-strong: #3d424a;
+      --cp-text: #f4f4f5;
+      --cp-muted: #8e929b;
+      --cp-accent: #ff3b1f;
+      --cp-green: #34d399;
+      --cp-counter-bg: #0d0e10;
+      --cp-radius: 12px;
+    }
+  </style>
+</head>
+<body class="bg-[#080c0e] text-[#e1e9e6] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- Reference Controls -->
+    <header class="bg-[#12191d] border border-[#243137] rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div>
+        <h1 class="text-sm font-semibold tracking-tight m-0">
+          Locked Stage 1 Visual Reference — Next to Keyboard (Overhead Desk)
+        </h1>
+        <p class="text-xs text-[#91a29f] mt-0.5 m-0">
+          Button C directly on the overhead office desk mat · 4:47 analog wall clock · 1in8b.life editorial layout · Preserved Views 2 &amp; 3.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="surface-dark-btn" class="px-2.5 py-1.5 rounded-lg border cursor-pointer transition">Dark (Overtime)</button>
+        <button id="surface-light-btn" class="px-2.5 py-1.5 rounded-lg border cursor-pointer transition">Light (Daylight)</button>
+        <span class="mx-1 opacity-30">|</span>
+        <button id="vp-desktop" class="px-2.5 py-1.5 rounded-lg border cursor-pointer transition">Desktop</button>
+        <button id="vp-mobile" class="px-2.5 py-1.5 rounded-lg border cursor-pointer transition">Mobile (390px)</button>
+        <span class="mx-1 opacity-30">|</span>
+        <button id="jump-cockpit" class="px-2 py-1.5 rounded-lg border cursor-pointer">1. Cockpit</button>
+        <button id="jump-drawer" class="px-2 py-1.5 rounded-lg border cursor-pointer">2. Drawer</button>
+        <button id="jump-card" class="px-2 py-1.5 rounded-lg border cursor-pointer">3. 4:5 Card</button>
+        <button id="sim-reset" class="px-2 py-1.5 rounded-lg border border-[#2a3940] text-[#91a29f] cursor-pointer">Reset</button>
+      </div>
+    </header>
+
+    <!-- Preview Frame -->
+    <main class="flex justify-center">
+      <div id="preview-frame" class="w-full max-w-[960px] transition-all duration-300">
+
+        <div id="app-stage"
+             class="app-stage surface-dark relative overflow-hidden rounded-2xl border select-none"
+             style="background-color: var(--paper); border-color: var(--rule); color: var(--ink); box-shadow: var(--shadow);">
+
+          <!-- Top Utility Hairline Bar -->
+          <div class="relative z-20 px-5 sm:px-8 pt-3.5 pb-3 flex items-center justify-between gap-3 border-b"
+               style="background-color: var(--paper); border-color: var(--rule2);">
+            <div class="font-ed-mono text-xs tracking-wide flex flex-wrap items-center gap-x-2 gap-y-0.5" style="color: var(--stamp);">
+              <span>v1.0</span>
+              <span class="opacity-45">·</span>
+              <span>Zero sign-up</span>
+              <span class="opacity-45">·</span>
+              <span>Real-time solidarity</span>
+            </div>
+            <button id="audio-toggle"
+                    class="font-ed-mono text-xs px-2.5 py-1 rounded border cursor-pointer transition"
+                    style="background-color: var(--card); border-color: var(--rule); color: var(--ink2);">
+              SFX: ON
+            </button>
+          </div>
+
+          <!-- HERO ZONE: Editorial Office Wall (Left) + Locked Overhead Desk Scene (Right) -->
+          <div class="relative overflow-hidden border-b"
+               style="background: linear-gradient(180deg, var(--wall-top) 0%, var(--wall-bottom) 100%); border-color: var(--rule2);">
+            <div class="relative z-10 px-5 sm:px-8 py-6 sm:py-8">
+              <section id="hero-grid" class="grid gap-6 sm:gap-7 items-center">
+
+                <!-- BLOCK A: Editorial Title, Collision-Free 4:47 Analog Clock & Lede -->
+                <div id="block-story" class="space-y-3 min-w-0">
+                  <div class="flex items-center justify-between gap-3">
+                    <h1 class="font-ed-display font-bold tracking-[-0.03em] leading-[0.95] m-0"
+                        style="font-size: clamp(32px, 4.3vw, 50px); color: var(--ink);">
+                      The <em class="not-italic" style="color: var(--accent);">Quit</em> Button
+                    </h1>
+
+                    <div id="office-wall-clock" aria-hidden="true"
+                         class="shrink-0 pointer-events-none flex flex-col items-center" title="4:47 PM">
+                      <svg viewBox="0 0 96 96" class="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-md" fill="none">
+                        <circle cx="50" cy="51" r="35" fill="rgba(0,0,0,0.18)" />
+                        <circle cx="48" cy="48" r="35" fill="var(--clock-face)" stroke="var(--clock-rim)" stroke-width="4.5" />
+                        <g stroke="var(--clock-hand)" stroke-linecap="round">
+                          <line x1="48" y1="19" x2="48" y2="25" stroke-width="2.6" />
+                          <line x1="77" y1="48" x2="71" y2="48" stroke-width="2.6" />
+                          <line x1="48" y1="77" x2="48" y2="71" stroke-width="2.6" />
+                          <line x1="19" y1="48" x2="25" y2="48" stroke-width="2.6" />
+                          <circle cx="62" cy="23.5" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="72.5" cy="34" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="72.5" cy="62" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="62" cy="72.5" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="34" cy="72.5" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="23.5" cy="62" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="23.5" cy="34" r="1.4" fill="var(--clock-hand)" />
+                          <circle cx="34" cy="23.5" r="1.4" fill="var(--clock-hand)" />
+                        </g>
+                        <line x1="48" y1="48" x2="61" y2="62" stroke="var(--clock-hand)" stroke-width="3.2" stroke-linecap="round" />
+                        <line x1="48" y1="48" x2="26" y2="40" stroke="var(--clock-hand)" stroke-width="2.3" stroke-linecap="round" />
+                        <line class="clock-second" x1="48" y1="54" x2="48" y2="22" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" />
+                        <circle cx="48" cy="48" r="2.8" fill="var(--accent)" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <p class="text-sm sm:text-base leading-relaxed max-w-[33em] m-0" style="color: var(--ink2);">
+                    Right now, thousands of people are sitting in a meeting that could have been an email. Lift the guard, press the button, and get a resignation draft ready before Friday's emotional amnesia kicks in.
+                  </p>
+
+                  <div id="repeat-callout" class="hidden pt-1">
+                    <p id="repeat-callout-text" class="font-ed-mono text-xs px-3 py-2 rounded border-l-2 m-0"
+                       style="background-color: var(--card); border-color: var(--warn); color: var(--warn);"></p>
+                  </div>
+                </div>
+
+                <!-- BLOCK B: LOCKED SCENE 1 — NEXT TO KEYBOARD (OVERHEAD OFFICE DESK) -->
+                <div id="block-hardware" class="relative min-w-0 w-full">
+                  <div class="relative w-full overflow-hidden rounded-2xl border"
+                       style="aspect-ratio: 460 / 420; border-color: var(--rule); box-shadow: var(--shadow); background-color: var(--desk-wood);">
+
+                    <svg aria-hidden="true"
+                         class="desk-jostle-target pointer-events-none absolute inset-0 w-full h-full"
+                         viewBox="0 0 460 420" preserveAspectRatio="xMidYMid slice" fill="none">
+                      <!-- Wood Desk Surface & Grain -->
+                      <rect x="0" y="0" width="460" height="404" fill="var(--desk-wood)" />
+                      <g stroke="var(--desk-wood-grain)" stroke-width="1.2" opacity="0.55">
+                        <line x1="0" y1="36" x2="460" y2="36" />
+                        <line x1="0" y1="98" x2="460" y2="98" />
+                        <line x1="0" y1="184" x2="460" y2="184" />
+                        <line x1="0" y1="276" x2="460" y2="276" />
+                        <line x1="0" y1="358" x2="460" y2="358" />
+                      </g>
+
+                      <!-- Stitched Desk Mat -->
+                      <rect x="14" y="14" width="432" height="378" rx="14" fill="var(--desk-mat)" stroke="var(--desk-mat-border)" stroke-width="1.8" />
+                      <rect x="21" y="21" width="418" height="364" rx="10" stroke="var(--desk-mat-stitch)" stroke-width="1" stroke-dasharray="4 4" opacity="0.72" />
+
+                      <!-- Monitor Base Foot & Screen Glow -->
+                      <g>
+                        <ellipse cx="220" cy="14" rx="140" ry="26" fill="var(--screen-glow)" />
+                        <rect x="150" y="-8" width="140" height="30" rx="6" fill="var(--obj-body-dark)" stroke="var(--obj-stroke)" stroke-width="1.5" />
+                        <rect x="196" y="-2" width="48" height="14" rx="3" fill="var(--obj-body-hi)" stroke="var(--obj-stroke)" stroke-width="1.2" />
+                        <g transform="translate(296, 4) rotate(5)">
+                          <rect x="0" y="0" width="38" height="24" rx="2" fill="var(--sticky-bg)" stroke="rgba(0,0,0,0.16)" stroke-width="0.9" />
+                          <line x1="6" y1="10" x2="28" y2="10" stroke="var(--sticky-ink)" stroke-width="1.6" stroke-linecap="round" />
+                          <line x1="6" y1="16" x2="20" y2="16" stroke="var(--sticky-ink)" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+                        </g>
+                      </g>
+
+                      <!-- Braided USB Cord into Button C -->
+                      <g>
+                        <path d="M230 166 C230 144, 248 148, 248 134" stroke="var(--obj-stroke)" stroke-width="4.5" stroke-linecap="round" />
+                        <path d="M230 166 C230 144, 248 148, 248 134" stroke="var(--obj-body-hi)" stroke-width="1.4" stroke-dasharray="2.5 3.5" stroke-linecap="round" />
+                        <rect x="223" y="158" width="14" height="10" rx="2" fill="var(--obj-body-hi)" stroke="var(--obj-stroke)" stroke-width="1.2" />
+                      </g>
+
+                      <!-- Full Mechanical Office Keyboard -->
+                      <g transform="translate(28, 38)">
+                        <rect x="4" y="6" width="298" height="100" rx="9" fill="rgba(0,0,0,0.34)" />
+                        <rect x="0" y="0" width="298" height="100" rx="9" fill="var(--obj-body-dark)" stroke="var(--obj-stroke)" stroke-width="1.8" />
+                        <rect x="5" y="5" width="288" height="90" rx="6" fill="var(--obj-body)" />
+                        <rect x="10" y="10" width="17" height="15" rx="2.5" fill="var(--accent)" />
+                        <g fill="var(--keycap)" stroke="var(--obj-stroke-soft)" stroke-width="0.8">
+                          <rect x="31" y="10" width="16" height="15" rx="2.5" /><rect x="50" y="10" width="16" height="15" rx="2.5" />
+                          <rect x="69" y="10" width="16" height="15" rx="2.5" /><rect x="88" y="10" width="16" height="15" rx="2.5" />
+                          <rect x="107" y="10" width="16" height="15" rx="2.5" /><rect x="126" y="10" width="16" height="15" rx="2.5" />
+                          <rect x="145" y="10" width="16" height="15" rx="2.5" /><rect x="164" y="10" width="16" height="15" rx="2.5" />
+                          <rect x="183" y="10" width="16" height="15" rx="2.5" /><rect x="202" y="10" width="16" height="15" rx="2.5" />
+                          <rect x="221" y="10" width="16" height="15" rx="2.5" /><rect x="240" y="10" width="16" height="15" rx="2.5" />
+                        </g>
+                        <rect x="259" y="10" width="29" height="15" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="10" y="29" width="24" height="15" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <g fill="var(--keycap)" stroke="var(--obj-stroke-soft)" stroke-width="0.8">
+                          <rect x="37" y="29" width="16" height="15" rx="2.5" /><rect x="56" y="29" width="16" height="15" rx="2.5" />
+                          <rect x="75" y="29" width="16" height="15" rx="2.5" /><rect x="94" y="29" width="16" height="15" rx="2.5" />
+                          <rect x="113" y="29" width="16" height="15" rx="2.5" /><rect x="132" y="29" width="16" height="15" rx="2.5" />
+                          <rect x="151" y="29" width="16" height="15" rx="2.5" /><rect x="170" y="29" width="16" height="15" rx="2.5" />
+                          <rect x="189" y="29" width="16" height="15" rx="2.5" /><rect x="208" y="29" width="16" height="15" rx="2.5" />
+                          <rect x="227" y="29" width="16" height="15" rx="2.5" /><rect x="246" y="29" width="16" height="15" rx="2.5" />
+                        </g>
+                        <rect x="265" y="29" width="23" height="15" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="10" y="48" width="29" height="15" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <g fill="var(--keycap)" stroke="var(--obj-stroke-soft)" stroke-width="0.8">
+                          <rect x="42" y="48" width="16" height="15" rx="2.5" /><rect x="61" y="48" width="16" height="15" rx="2.5" />
+                          <rect x="80" y="48" width="16" height="15" rx="2.5" /><rect x="99" y="48" width="16" height="15" rx="2.5" />
+                          <rect x="118" y="48" width="16" height="15" rx="2.5" /><rect x="137" y="48" width="16" height="15" rx="2.5" />
+                          <rect x="156" y="48" width="16" height="15" rx="2.5" /><rect x="175" y="48" width="16" height="15" rx="2.5" />
+                          <rect x="194" y="48" width="16" height="15" rx="2.5" /><rect x="213" y="48" width="16" height="15" rx="2.5" />
+                          <rect x="232" y="48" width="16" height="15" rx="2.5" />
+                        </g>
+                        <rect x="251" y="48" width="37" height="15" rx="2.5" fill="var(--stamp)" opacity="0.82" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="10" y="67" width="24" height="16" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="37" y="67" width="22" height="16" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="62" y="67" width="132" height="16" rx="2.5" fill="var(--keycap-hi)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="197" y="67" width="22" height="16" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="222" y="67" width="20" height="16" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                        <rect x="245" y="67" width="43" height="16" rx="2.5" fill="var(--keycap-mod)" stroke="var(--obj-stroke-soft)" stroke-width="0.8" />
+                      </g>
+
+                      <!-- Ergonomic Wireless Mouse -->
+                      <g transform="translate(352, 48)">
+                        <rect x="4" y="6" width="52" height="82" rx="26" fill="rgba(0,0,0,0.3)" />
+                        <rect x="0" y="0" width="52" height="82" rx="26" fill="var(--obj-body-hi)" stroke="var(--obj-stroke)" stroke-width="1.8" />
+                        <line x1="26" y1="0" x2="26" y2="32" stroke="var(--obj-stroke)" stroke-width="1.2" />
+                        <path d="M2 32 Q26 36 50 32" stroke="var(--obj-stroke-soft)" stroke-width="1.1" />
+                        <rect x="23" y="11" width="6" height="14" rx="3" fill="var(--obj-stroke)" />
+                      </g>
+
+                      <!-- Steaming Ceramic Coffee Mug on Cork Coaster -->
+                      <g transform="translate(22, 174)">
+                        <circle cx="48" cy="48" r="39" fill="rgba(0,0,0,0.24)" />
+                        <circle cx="45" cy="45" r="39" fill="var(--coaster)" stroke="var(--obj-stroke)" stroke-width="1.4" />
+                        <circle cx="45" cy="45" r="34" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="3 3" />
+                        <path d="M74 35 C90 35, 90 55, 74 55" stroke="var(--mug-shade)" stroke-width="7.5" stroke-linecap="round" />
+                        <path d="M74 35 C86 35, 86 55, 74 55" stroke="var(--coaster)" stroke-width="2.6" stroke-linecap="round" />
+                        <circle cx="45" cy="45" r="30" fill="var(--mug-body)" stroke="var(--obj-stroke)" stroke-width="1.6" />
+                        <circle cx="45" cy="45" r="24" fill="var(--coffee)" />
+                        <path d="M31 35 A16 16 0 0 1 55 30" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round" />
+                        <path class="steam-1" d="M37 22 C32 12, 41 4, 36 -5" stroke="var(--obj-stroke)" stroke-width="1.7" stroke-linecap="round" opacity="0.65" />
+                        <path class="steam-2" d="M51 20 C56 10, 47 2, 52 -7" stroke="var(--obj-stroke)" stroke-width="1.5" stroke-linecap="round" opacity="0.55" />
+                      </g>
+
+                      <!-- Yellow Sticky Note + Ballpoint Pen -->
+                      <g transform="translate(24, 286)">
+                        <g transform="rotate(-6)">
+                          <rect x="3" y="4" width="76" height="72" rx="2" fill="rgba(0,0,0,0.24)" />
+                          <rect x="0" y="0" width="76" height="72" rx="2" fill="var(--sticky-bg)" stroke="rgba(0,0,0,0.18)" stroke-width="1" />
+                          <rect x="0" y="0" width="76" height="12" fill="rgba(0,0,0,0.08)" />
+                          <rect x="10" y="23" width="48" height="4" rx="2" fill="var(--sticky-ink)" opacity="0.78" />
+                          <rect x="10" y="34" width="56" height="4" rx="2" fill="var(--sticky-ink)" opacity="0.58" />
+                          <rect x="10" y="45" width="38" height="4" rx="2" fill="var(--sticky-ink)" opacity="0.58" />
+                          <line x1="10" y1="56" x2="54" y2="56" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" />
+                        </g>
+                        <g transform="translate(86, 2) rotate(12)">
+                          <rect x="2" y="2" width="9" height="78" rx="4" fill="rgba(0,0,0,0.22)" />
+                          <rect x="0" y="0" width="9" height="78" rx="4" fill="var(--obj-body-hi)" stroke="var(--obj-stroke)" stroke-width="1.3" />
+                          <polygon points="1,78 8,78 4.5,89" fill="var(--obj-stroke)" />
+                          <rect x="8" y="12" width="2.5" height="20" rx="1.2" fill="var(--accent)" />
+                        </g>
+                      </g>
+
+                      <!-- Spiral Office Notepad -->
+                      <g transform="translate(342, 168) rotate(3)">
+                        <rect x="4" y="10" width="92" height="114" rx="4" fill="rgba(0,0,0,0.26)" />
+                        <rect x="0" y="6" width="92" height="114" rx="4" fill="var(--paper-sheet)" stroke="var(--obj-stroke)" stroke-width="1.5" />
+                        <g stroke="var(--obj-stroke)" stroke-width="2" stroke-linecap="round">
+                          <line x1="14" y1="2" x2="14" y2="11" /><line x1="28" y1="2" x2="28" y2="11" />
+                          <line x1="42" y1="2" x2="42" y2="11" /><line x1="56" y1="2" x2="56" y2="11" />
+                          <line x1="70" y1="2" x2="70" y2="11" /><line x1="82" y1="2" x2="82" y2="11" />
+                        </g>
+                        <g stroke="var(--paper-line)" stroke-width="1">
+                          <line x1="10" y1="26" x2="82" y2="26" /><line x1="10" y1="42" x2="82" y2="42" />
+                          <line x1="10" y1="58" x2="82" y2="58" /><line x1="10" y1="74" x2="82" y2="74" />
+                          <line x1="10" y1="90" x2="82" y2="90" /><line x1="10" y1="106" x2="82" y2="106" />
+                        </g>
+                        <rect x="13" y="20" width="44" height="4" rx="2" fill="var(--obj-stroke)" opacity="0.48" />
+                        <rect x="13" y="36" width="58" height="4" rx="2" fill="var(--obj-stroke)" opacity="0.38" />
+                        <line x1="11" y1="38" x2="74" y2="38" stroke="var(--accent)" stroke-width="2" />
+                        <rect x="13" y="52" width="48" height="4" rx="2" fill="var(--obj-stroke)" opacity="0.38" />
+                        <rect x="13" y="68" width="36" height="4" rx="2" fill="var(--obj-stroke)" opacity="0.32" />
+                      </g>
+
+                      <!-- Mini Potted Desk Succulent -->
+                      <g transform="translate(362, 304)">
+                        <circle cx="40" cy="40" r="32" fill="rgba(0,0,0,0.24)" />
+                        <circle cx="37" cy="37" r="31" fill="var(--plant-pot)" stroke="var(--obj-stroke)" stroke-width="1.6" />
+                        <circle cx="37" cy="37" r="24" fill="var(--desk-wood-grain)" />
+                        <g fill="var(--plant-leaf-2)" stroke="var(--obj-stroke)" stroke-width="1">
+                          <ellipse cx="37" cy="18" rx="7" ry="12" /><ellipse cx="37" cy="56" rx="7" ry="12" />
+                          <ellipse cx="18" cy="37" rx="12" ry="7" /><ellipse cx="56" cy="37" rx="12" ry="7" />
+                        </g>
+                        <g fill="var(--plant-leaf-1)" stroke="var(--obj-stroke)" stroke-width="1">
+                          <ellipse cx="24" cy="24" rx="7" ry="11" transform="rotate(-45 24 24)" />
+                          <ellipse cx="50" cy="24" rx="7" ry="11" transform="rotate(45 50 24)" />
+                          <ellipse cx="24" cy="50" rx="7" ry="11" transform="rotate(45 24 50)" />
+                          <ellipse cx="50" cy="50" rx="7" ry="11" transform="rotate(-45 50 50)" />
+                          <circle cx="37" cy="37" r="6" />
+                        </g>
+                      </g>
+
+                      <!-- Front Beveled Wood Edge -->
+                      <rect x="0" y="400" width="460" height="4" fill="var(--desk-front-hi)" />
+                      <rect x="0" y="404" width="460" height="16" fill="var(--desk-front)" />
+                    </svg>
+
+                    <!-- Armed Red LED Spill onto Desk -->
+                    <div id="desk-armed-glow" aria-hidden="true" class="desk-armed-glow pointer-events-none absolute inset-0 z-10"></div>
+
+                    <!-- Button C Physical Desk Unit -->
+                    <div class="absolute z-20 left-1/2 -translate-x-1/2 flex flex-col items-center" style="top: 39.2%;">
+                      <div id="hw-shake-box" class="flex flex-col items-center">
+                        <div id="desk-button-housing" class="desk-button-housing cover-perspective relative p-3 sm:p-3.5 rounded-[26px]">
+                          <div id="button-socket" class="relative flex items-center justify-center rounded-full"
+                               style="width: 156px; height: 156px; background-color: var(--hw-socket); box-shadow: inset 0 6px 18px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.08);">
+                            <button id="quit-btn"
+                                    class="abort-button-c flex flex-col items-center justify-center text-white cursor-pointer border-2 border-red-950/75 focus:outline-none"
+                                    style="width: 132px; height: 132px;">
+                              <span class="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] drop-shadow">QUIT</span>
+                              <span class="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">EJECT</span>
+                            </button>
+                            <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-16 sm:w-20 h-2.5 rounded-sm z-30 border"
+                                 style="background: linear-gradient(180deg, #5a6170, #23272f); border-color: #111;"></div>
+                            <button id="acrylic-cover"
+                                    class="acrylic-cover-c absolute -inset-1.5 z-20 flex flex-col items-center justify-between p-2.5 sm:p-3 cursor-pointer focus:outline-none"
+                                    aria-label="Lift acrylic safety cover to arm the quit button">
+                              <span class="font-ed-mono text-xs tracking-[0.12em] uppercase px-1.5 py-0.5 rounded bg-black/50 text-white/90 border border-white/20">GUARD</span>
+                              <span class="font-ed-mono text-xs font-bold tracking-[0.10em] uppercase px-2 py-0.5 rounded bg-black/65 text-white border border-white/25 shadow">▲ LIFT</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Floating Desk Status Pill -->
+                    <div class="absolute z-20 inset-x-3 bottom-5 flex items-center justify-center pointer-events-none">
+                      <div class="pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full border font-ed-mono text-xs shadow-md backdrop-blur-sm"
+                           style="background-color: var(--desk-pill-bg); border-color: var(--rule);">
+                        <span id="arm-led" class="w-2 h-2 rounded-full shrink-0 transition-all" style="background-color: var(--ink3);"></span>
+                        <span id="arm-label" class="font-medium" style="color: var(--ink2);">SAFE · LIFT GUARD</span>
+                        <span id="local-impacts" class="hidden px-1.5 py-0.5 rounded text-xs font-bold"
+                              style="background-color: var(--accent-soft); color: var(--accent);">00×</span>
+                        <button id="close-cover-btn"
+                                class="hidden underline cursor-pointer opacity-80 hover:opacity-100 pl-1 border-l"
+                                style="color: var(--ink3); border-color: var(--rule);">Re-latch</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- BLOCK C: Unboxed Two-Counter Irony + Quiet Live Signal Stream -->
+                <div id="block-telemetry" class="space-y-4 min-w-0">
+                  <div class="flex flex-wrap gap-x-10 gap-y-4 pt-1">
+                    <div class="flex flex-col">
+                      <strong id="counter-quit" class="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums" style="color: var(--ink);">14,820</strong>
+                      <span class="text-xs sm:text-sm mt-1.5" style="color: var(--ink3);">Want to quit in the last 24h</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <strong id="counter-sent" class="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums" style="color: var(--good);">37</strong>
+                      <span class="text-xs sm:text-sm mt-1.5" style="color: var(--ink3);">Actually sent the email</span>
+                    </div>
+                  </div>
+
+                  <div class="pt-3.5 border-t space-y-2" style="border-color: var(--rule2);">
+                    <div class="flex items-center gap-2 text-xs font-ed-mono">
+                      <span id="presence-dot" class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--stamp);"></span>
+                      <span id="presence-text" style="color: var(--ink2);">Last signal 2m ago · Recent log</span>
+                    </div>
+                    <ul id="event-log" class="m-0 p-0 list-none space-y-1.5 text-xs"></ul>
+                  </div>
+                </div>
+
+              </section>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Under-Desk Culprit Console -->
+          <div class="relative z-10 px-5 sm:px-8 py-6 space-y-3" style="background-color: var(--desk-under);">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="space-y-0.5">
+                <span class="font-ed-mono text-xs font-semibold uppercase tracking-wider block" style="color: var(--ink3);">What pushed you over the edge?</span>
+                <p class="text-xs m-0" style="color: var(--ink3);">Optional — tags your anonymous signal and tailors your resignation draft.</p>
+              </div>
+              <span id="selected-culprit-readout" class="font-ed-mono text-xs" style="color: var(--stamp);">None selected</span>
+            </div>
+            <div id="culprit-grid" class="flex flex-wrap gap-2"></div>
+            <div id="peek-spacer" class="hidden h-24"></div>
+          </div>
+
+          <!-- Peekable Bottom Sheet -->
+          <div id="peek-sheet"
+               class="drawer-sheet translate-y-full opacity-0 pointer-events-none absolute inset-x-0 bottom-0 z-30 border-t px-5 py-3.5 shadow-2xl"
+               style="background-color: var(--card); border-color: var(--accent); box-shadow: 0 -10px 32px rgba(0,0,0,0.45);">
+            <div class="w-10 h-1 rounded-full mx-auto mb-2.5 opacity-30" style="background-color: var(--ink);"></div>
+            <div class="flex items-center justify-between gap-3 max-w-4xl mx-auto">
+              <div class="min-w-0">
+                <div id="peek-badge" class="font-ed-mono text-xs font-bold tracking-wider uppercase" style="color: var(--accent);">DRAFT READY // LEVEL 1: HR-SAFE</div>
+                <div id="peek-preview" class="text-xs truncate mt-0.5" style="color: var(--ink2);">Subject: Resignation – Jordan</div>
+              </div>
+              <button id="open-drawer-btn"
+                      class="shrink-0 font-ed-mono text-xs font-bold px-4 py-2 rounded-lg text-white cursor-pointer"
+                      style="background-color: var(--accent);">OPEN DRAFT ↑</button>
+            </div>
+          </div>
+
+          <!-- VIEW 2: Preserved Resignation Letter Drawer -->
+          <div id="full-drawer"
+               class="drawer-c drawer-sheet translate-y-full opacity-0 pointer-events-none absolute inset-0 z-40 flex flex-col overflow-y-auto"
+               style="background-color: var(--cp-bg); color: var(--cp-text);">
+            <div class="sticky top-0 z-10 px-4 py-3 border-b flex items-center justify-between gap-2"
+                 style="background-color: var(--cp-panel); border-color: var(--cp-border);">
+              <div>
+                <div class="font-ed-mono text-xs font-bold tracking-widest uppercase">RESIGNATION CONSOLE</div>
+                <div class="font-ed-mono text-xs" style="color: var(--cp-muted);">ZERO-LATENCY · NO ACCOUNT REQUIRED</div>
+              </div>
+              <button id="close-drawer-btn" class="font-ed-mono text-xs px-2.5 py-1.5 rounded border cursor-pointer"
+                      style="background-color: var(--cp-panel-2); border-color: var(--cp-border-strong); color: var(--cp-text);">↓ BACK TO BUTTON</button>
+            </div>
+            <div class="p-4 sm:p-6 max-w-2xl w-full mx-auto space-y-4 flex-1">
+              <div id="ejection-banner" class="hidden p-3 border font-ed-mono text-xs"
+                   style="background-color: rgba(52, 211, 153, 0.14); border-color: var(--cp-green); color: var(--cp-green); border-radius: var(--cp-radius);">
+                ✓ EJECTION CONFIRMED // GODSPEED. LOGGED TO GLOBAL BOARD.
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-ed-mono">
+                  <span style="color: var(--cp-muted);">SPICE DIAL</span>
+                  <span id="spice-active-label" class="font-bold">LEVEL 1 · HR-SAFE</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button data-spice="1" class="spice-btn font-ed-mono text-xs py-2 px-1 border text-center cursor-pointer" style="border-radius: var(--cp-radius);"><div class="font-bold">LVL 1</div><div class="opacity-75">HR-Safe</div></button>
+                  <button data-spice="2" class="spice-btn font-ed-mono text-xs py-2 px-1 border text-center cursor-pointer" style="border-radius: var(--cp-radius);"><div class="font-bold">LVL 2</div><div class="opacity-75">Ice Cold</div></button>
+                  <button data-spice="3" class="spice-btn font-ed-mono text-xs py-2 px-1 border text-center cursor-pointer" style="border-radius: var(--cp-radius);"><div class="font-bold">LVL 3</div><div class="opacity-75">Passive</div></button>
+                  <button data-spice="4" class="spice-btn font-ed-mono text-xs py-2 px-1 border text-center cursor-pointer" style="border-radius: var(--cp-radius);"><div class="font-bold">LVL 4</div><div class="opacity-75">Unhinged</div></button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <label class="block space-y-1"><span class="font-ed-mono text-xs block" style="color: var(--cp-muted);">BOSS'S NAME</span><input id="field-boss" type="text" value="Alex" maxlength="32" class="w-full px-2.5 py-1.5 text-xs border" style="background-color: var(--cp-counter-bg); border-color: var(--cp-border-strong); color: var(--cp-text); border-radius: var(--cp-radius);" /></label>
+                <label class="block space-y-1"><span class="font-ed-mono text-xs block" style="color: var(--cp-muted);">YOUR NAME</span><input id="field-you" type="text" value="Jordan" maxlength="32" class="w-full px-2.5 py-1.5 text-xs border" style="background-color: var(--cp-counter-bg); border-color: var(--cp-border-strong); color: var(--cp-text); border-radius: var(--cp-radius);" /></label>
+                <label class="block space-y-1"><span class="font-ed-mono text-xs block" style="color: var(--cp-muted);">LAST DAY (+14D)</span><input id="field-date" type="text" value="Dec 31, 2026" maxlength="28" class="w-full px-2.5 py-1.5 text-xs border" style="background-color: var(--cp-counter-bg); border-color: var(--cp-border-strong); color: var(--cp-text); border-radius: var(--cp-radius);" /></label>
+              </div>
+              <div class="rounded-xl bg-[#fafafa] text-[#18181b] border border-zinc-300 shadow-lg overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-zinc-100 border-b border-zinc-200 space-y-1 text-xs">
+                  <div class="flex gap-2"><span class="text-zinc-500 w-14 shrink-0">To:</span><span id="draft-to" class="font-medium">Alex</span></div>
+                  <div class="flex gap-2"><span class="text-zinc-500 w-14 shrink-0">Subject:</span><span id="draft-subject" class="font-semibold">Resignation – Jordan</span></div>
+                </div>
+                <div id="draft-body" class="p-3.5 text-sm leading-relaxed whitespace-pre-line"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="btn-copy" class="font-ed-mono text-xs font-bold py-2.5 px-2 border cursor-pointer" style="background-color: var(--cp-panel-2); border-color: var(--cp-border-strong); color: var(--cp-text); border-radius: var(--cp-radius);">COPY TEXT</button>
+                <a id="btn-mailto" href="#" class="font-ed-mono text-xs font-bold py-2.5 px-2 border text-center" style="background-color: var(--cp-panel-2); border-color: var(--cp-border-strong); color: var(--cp-text); border-radius: var(--cp-radius);">OPEN EMAIL</a>
+                <button id="btn-share-card" class="font-ed-mono text-xs font-bold py-2.5 px-2 text-white cursor-pointer" style="background-color: var(--cp-accent); border-radius: var(--cp-radius);">4:5 CARD ↗</button>
+              </div>
+              <div class="pt-1">
+                <button id="hold-sent-btn" class="relative w-full overflow-hidden py-3 px-4 border font-ed-mono text-xs font-bold tracking-wider uppercase cursor-pointer select-none"
+                        style="background-color: var(--cp-counter-bg); border-color: var(--cp-green); color: var(--cp-green); border-radius: var(--cp-radius);">
+                  <div id="hold-progress" class="absolute inset-y-0 left-0 w-0 pointer-events-none" style="background-color: rgba(52, 211, 153, 0.30);"></div>
+                  <span id="hold-label" class="relative z-10">HOLD 1.5s · I ACTUALLY SENT IT</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: Preserved 4:5 Share Card Preview -->
+        <div id="share-card-view" class="hidden bg-[#12191d] border border-[#243137] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider m-0">4:5 Hybrid Share Card (1080×1350 Native Canvas)</h2>
+            <div class="flex items-center gap-2">
+              <button id="download-card-btn" class="px-3 py-1.5 rounded-lg bg-[#ff3b1f] text-white text-xs font-medium cursor-pointer">Download PNG</button>
+              <button id="back-from-card-btn" class="px-3 py-1.5 rounded-lg border border-[#2d3d44] text-xs cursor-pointer">Back to Drawer</button>
+            </div>
+          </div>
+          <div class="flex justify-center">
+            <canvas id="share-canvas" width="1080" height="1350" class="w-full max-w-[360px] rounded-xl shadow-2xl border border-[#2d3d44]"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const SITE_URL = 'thequitbutton.app';
+    const CULPRITS = [
+      { id: 'pointless-meeting', label: 'Pointless meeting' },
+      { id: 'micromanager', label: 'Micromanager' },
+      { id: 'sunday-scaries', label: 'Sunday Scaries' },
+      { id: 'were-a-family', label: '"We\'re a family"' },
+      { id: 'no-raise', label: 'No raise' },
+      { id: 'scope-creep', label: 'Scope Creep' },
+      { id: 'rto-mandate', label: 'RTO mandate' },
+      { id: 'reorg-layoffs', label: 'Reorg / Layoffs' },
+    ];
+    const SPICE_META = {
+      1: { name: 'HR-SAFE', color: '#38bdf8' },
+      2: { name: 'ICE COLD', color: '#67e8f9' },
+      3: { name: 'PASSIVE-AGGRESSIVE', color: '#f59e0b' },
+      4: { name: 'UNHINGED', color: '#ff3b30' },
+    };
+    const TEMPLATES = {
+      1: { subject: 'Resignation – {you}', body: { general: 'Hi {boss},\n\nPlease accept this email as formal notice of my resignation from my position, with my final day being {date}.\n\nI appreciate the opportunities I have had here and am committed to ensuring a smooth transition over the next two weeks.\n\nBest regards,\n{you}' } },
+      2: { subject: 'Notice of Resignation', body: { general: '{boss},\n\nI am resigning from my role. My last day is {date}.\n\nPlease send offboarding instructions via email.\n\n— {you}' } },
+      3: { subject: 'Aligning on my personal bandwidth moving forward', body: { general: 'Hi {boss},\n\nTo ensure full visibility and stakeholder alignment, I am proactively sunsetting my tenure here effective {date}.\n\nI am thrilled to reclaim my calendar and pivot toward opportunities with a clearer ROI on my sanity. Wishing the team continued synergy!\n\nWarmly,\n{you}' } },
+      4: { subject: 'Declined: Employment (Recurring)', body: { general: '{boss},\n\nI am pulling the ejection handle. My last day is {date}, though spiritually I left the building three quarters ago.\n\nDo not put 15 minutes on my calendar to "unpack this." I am closing my laptop and walking directly into the sea.\n\n— {you}' } }
+    };
+
+    const state = {
+      surface: 'dark', viewport: 'desktop', view: 'cockpit',
+      coverOpen: false, fired: false, soundOn: true,
+      quitCount: 14820, sentCount: 37, localImpacts: 0, hasSent: false,
+      culprit: null, spice: 1,
+      events: [
+        { kind: 'press', time: '2m ago', loc: 'London', culprit: 'Pointless meeting' },
+        { kind: 'press', time: '6m ago', loc: 'Toronto', culprit: 'RTO mandate' },
+        { kind: 'sent', time: '19m ago', loc: 'Austin', spice: 2 },
+      ]
+    };
+
+    let audioCtx = null;
+    function getAudio() {
+      if (!state.soundOn) return null;
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function tone(type, f1, f2, dur, vol) {
+      const ctx = getAudio(); if (!ctx) return;
+      const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(f2, now + dur);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.005);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + dur + 0.01);
+    }
+
+    const $ = id => document.getElementById(id);
+    function getDraft() {
+      const boss = $('field-boss').value.trim() || 'Alex', you = $('field-you').value.trim() || 'Jordan', date = $('field-date').value.trim() || 'Dec 31, 2026';
+      const tpl = TEMPLATES[state.spice];
+      return { boss, you, date, subject: tpl.subject.replaceAll('{you}', you), body: tpl.body.general.replaceAll('{boss}', boss).replaceAll('{you}', you).replaceAll('{date}', date) };
+    }
+
+    function renderAll() {
+      const isDark = state.surface === 'dark', isMobile = state.viewport === 'mobile';
+      $('app-stage').classList.toggle('surface-dark', isDark);
+      $('app-stage').classList.toggle('surface-light', !isDark);
+      $('preview-frame').classList.toggle('max-w-[400px]', isMobile);
+      $('preview-frame').classList.toggle('max-w-[960px]', !isMobile);
+      $('button-socket').style.width = $('button-socket').style.height = isMobile ? '124px' : '156px';
+      $('quit-btn').style.width = $('quit-btn').style.height = isMobile ? '104px' : '132px';
+
+      const grid = $('hero-grid');
+      if (!isMobile) {
+        grid.style.gridTemplateColumns = 'minmax(0, 1.02fr) minmax(0, 1.06fr)';
+        $('block-story').style.gridColumn = '1'; $('block-story').style.gridRow = '1';
+        $('block-telemetry').style.gridColumn = '1'; $('block-telemetry').style.gridRow = '2';
+        $('block-hardware').style.gridColumn = '2'; $('block-hardware').style.gridRow = '1 / span 2';
+      } else {
+        grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
+        $('block-story').style.gridColumn = '1'; $('block-story').style.gridRow = '1';
+        $('block-hardware').style.gridColumn = '1'; $('block-hardware').style.gridRow = '2';
+        $('block-telemetry').style.gridColumn = '1'; $('block-telemetry').style.gridRow = '3';
+      }
+
+      const cg = $('culprit-grid'); cg.innerHTML = '';
+      CULPRITS.forEach(c => {
+        const active = state.culprit === c.id, b = document.createElement('button');
+        b.className = 'px-3 py-2 text-xs rounded border cursor-pointer transition';
+        b.style.backgroundColor = active ? 'var(--hw-chip-active-bg)' : 'var(--card)';
+        b.style.borderColor = active ? 'var(--hw-chip-active-bg)' : 'var(--rule)';
+        b.style.color = active ? 'var(--hw-chip-active-ink)' : 'var(--ink2)';
+        b.style.fontWeight = active ? '600' : '400';
+        b.textContent = c.label;
+        b.onclick = () => { state.culprit = active ? null : c.id; tone('sine', active ? 540 : 860, 320, 0.025, 0.1); renderAll(); };
+        cg.appendChild(b);
+      });
+      const cObj = CULPRITS.find(c => c.id === state.culprit);
+      $('selected-culprit-readout').textContent = cObj ? cObj.label : 'None selected';
+
+      $('event-log').innerHTML = state.events.slice(0, 3).map(ev => ev.kind === 'sent'
+        ? `<li class="pl-2.5 border-l-2 py-0.5 truncate" style="border-color: var(--good); color: var(--good);"><span class="font-ed-mono font-semibold">Ejection confirmed</span> · ${ev.loc} · Level ${ev.spice} <span class="opacity-70">(${ev.time})</span></li>`
+        : `<li class="pl-2.5 border-l-2 py-0.5 truncate" style="border-color: ${ev.live ? 'var(--accent)' : 'var(--rule)'}; color: ${ev.live ? 'var(--ink)' : 'var(--ink3)'};"><span>Someone in ${ev.loc} pressed${ev.culprit ? ` — "${ev.culprit}"` : ''}</span> <span class="font-ed-mono opacity-75">· ${ev.time}</span></li>`
+      ).join('');
+
+      const d = getDraft(), meta = SPICE_META[state.spice];
+      $('draft-to').textContent = d.boss; $('draft-subject').textContent = d.subject; $('draft-body').textContent = d.body;
+      $('btn-mailto').href = `mailto:?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`;
+      $('spice-active-label').textContent = `LEVEL ${state.spice} · ${meta.name}`; $('spice-active-label').style.color = meta.color;
+      $('peek-badge').textContent = `DRAFT READY // LEVEL ${state.spice}: ${meta.name}`; $('peek-preview').textContent = `Subject: ${d.subject}`;
+      document.querySelectorAll('.spice-btn').forEach(btn => {
+        const l = Number(btn.dataset.spice), sel = l === state.spice;
+        btn.style.backgroundColor = sel ? 'var(--cp-panel-2)' : 'var(--cp-panel)';
+        btn.style.borderColor = sel ? SPICE_META[l].color : 'var(--cp-border)';
+        btn.style.color = sel ? SPICE_META[l].color : 'var(--cp-muted)';
+      });
+
+      const showCard = state.view === 'card';
+      $('app-stage').classList.toggle('hidden', showCard); $('share-card-view').classList.toggle('hidden', !showCard);
+      $('acrylic-cover').classList.toggle('is-open', state.coverOpen);
+      $('quit-btn').classList.toggle('is-armed', state.coverOpen);
+      $('desk-button-housing').classList.toggle('is-armed', state.coverOpen);
+      $('desk-armed-glow').classList.toggle('is-armed', state.coverOpen);
+      $('close-cover-btn').classList.toggle('hidden', !state.coverOpen);
+
+      $('arm-led').style.backgroundColor = state.coverOpen ? 'var(--accent)' : 'var(--ink3)';
+      $('arm-led').style.boxShadow = state.coverOpen ? '0 0 8px var(--accent)' : 'none';
+      $('arm-label').textContent = state.coverOpen ? (state.fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT') : 'SAFE · LIFT GUARD';
+      $('arm-label').style.color = state.coverOpen ? 'var(--accent)' : 'var(--ink2)';
+
+      const showPeek = state.fired && state.view === 'cockpit';
+      ['translate-y-full', 'opacity-0', 'pointer-events-none'].forEach(c => $('peek-sheet').classList.toggle(c, !showPeek));
+      $('peek-spacer').classList.toggle('hidden', !showPeek);
+      ['translate-y-full', 'opacity-0', 'pointer-events-none'].forEach(c => $('full-drawer').classList.toggle(c, state.view !== 'drawer'));
+
+      $('counter-quit').textContent = state.quitCount.toLocaleString();
+      $('counter-sent').textContent = state.sentCount.toLocaleString();
+      $('local-impacts').classList.toggle('hidden', state.localImpacts === 0);
+      $('local-impacts').textContent = `${String(state.localImpacts).padStart(2, '0')}×`;
+      $('ejection-banner').classList.toggle('hidden', !state.hasSent);
+      if (showCard) drawShareCard();
+    }
+
+    $('acrylic-cover').onclick = () => { state.coverOpen = true; tone('triangle', 1600, 420, 0.045, 0.16); renderAll(); };
+    $('close-cover-btn').onclick = () => { state.coverOpen = false; tone('triangle', 1400, 380, 0.045, 0.14); renderAll(); };
+    $('quit-btn').onclick = () => {
+      if (!state.coverOpen) { state.coverOpen = true; tone('triangle', 1600, 420, 0.045, 0.16); renderAll(); return; }
+      tone('sine', 115, 36, 0.12, 0.35); tone('square', 740, 180, 0.03, 0.12);
+      $('hw-shake-box').classList.remove('shake-hit'); void $('hw-shake-box').offsetWidth; $('hw-shake-box').classList.add('shake-hit');
+      document.querySelectorAll('.desk-jostle-target').forEach(el => { el.classList.remove('desk-jostle-hit'); void el.offsetWidth; el.classList.add('desk-jostle-hit'); });
+      state.localImpacts++;
+      if (!state.fired) {
+        state.fired = true; state.quitCount++;
+        const cObj = CULPRITS.find(c => c.id === state.culprit);
+        state.events.unshift({ kind: 'press', live: true, time: 'Just now', loc: 'Your City', culprit: cObj ? cObj.label : null });
+      }
+      renderAll();
+    };
+    $('open-drawer-btn').onclick = () => { state.view = 'drawer'; renderAll(); };
+    $('close-drawer-btn').onclick = () => { state.view = 'cockpit'; renderAll(); };
+    $('btn-share-card').onclick = () => { state.view = 'card'; renderAll(); };
+    $('back-from-card-btn').onclick = () => { state.view = 'drawer'; renderAll(); };
+    $('surface-dark-btn').onclick = () => { state.surface = 'dark'; renderAll(); };
+    $('surface-light-btn').onclick = () => { state.surface = 'light'; renderAll(); };
+    $('vp-desktop').onclick = () => { state.viewport = 'desktop'; renderAll(); };
+    $('vp-mobile').onclick = () => { state.viewport = 'mobile'; renderAll(); };
+    $('jump-cockpit').onclick = () => { state.view = 'cockpit'; renderAll(); };
+    $('jump-drawer').onclick = () => { state.coverOpen = state.fired = true; state.view = 'drawer'; renderAll(); };
+    $('jump-card').onclick = () => { state.coverOpen = state.fired = true; state.view = 'card'; renderAll(); };
+    $('sim-reset').onclick = () => { state.coverOpen = state.fired = state.hasSent = false; state.localImpacts = 0; state.view = 'cockpit'; $('hold-progress').style.width = '0%'; $('hold-label').textContent = 'HOLD 1.5s · I ACTUALLY SENT IT'; renderAll(); };
+    $('audio-toggle').onclick = e => { state.soundOn = !state.soundOn; e.currentTarget.textContent = state.soundOn ? 'SFX: ON' : 'SFX: MUTED'; };
+    document.querySelectorAll('.spice-btn').forEach(b => b.onclick = () => { state.spice = Number(b.dataset.spice); renderAll(); });
+    ['field-boss', 'field-you', 'field-date'].forEach(id => $(id).addEventListener('input', renderAll));
+
+    let holdTimer = null, holdStart = 0;
+    const cancelHold = () => { if (holdTimer) { cancelAnimationFrame(holdTimer); holdTimer = null; } if (!state.hasSent) { $('hold-progress').style.width = '0%'; $('hold-label').textContent = 'HOLD 1.5s · I ACTUALLY SENT IT'; } };
+    $('hold-sent-btn').addEventListener('pointerdown', () => {
+      if (state.hasSent) return;
+      holdStart = performance.now(); $('hold-label').textContent = 'HOLDING... KEEP GOING';
+      const tick = now => {
+        const pct = Math.min(100, ((now - holdStart) / 1500) * 100); $('hold-progress').style.width = pct + '%';
+        if (pct >= 100) { holdTimer = null; state.hasSent = true; state.sentCount++; state.events.unshift({ kind: 'sent', time: 'Just now', loc: 'Your City', spice: state.spice }); $('hold-label').textContent = '✓ DEPARTURE LOGGED'; renderAll(); }
+        else holdTimer = requestAnimationFrame(tick);
+      };
+      holdTimer = requestAnimationFrame(tick);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('hold-sent-btn').addEventListener(ev, cancelHold));
+
+    function drawShareCard() {
+      const canvas = $('share-canvas'), ctx = canvas.getContext('2d'), W = 1080, H = 1350, d = getDraft(), meta = SPICE_META[state.spice];
+      ctx.fillStyle = '#111214'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fafafa'; ctx.fillRect(64, 158, W - 128, 1024);
+      ctx.fillStyle = '#f4f4f5'; ctx.fillRect(64, 158, W - 128, 206);
+      ctx.fillStyle = '#ff3b1f'; ctx.beginPath(); ctx.arc(82, 92, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 28px ui-monospace, monospace'; ctx.fillText('EJECTION NOTICE', 112, 102);
+      ctx.fillStyle = meta.color; ctx.fillText(`LEVEL ${state.spice} // ${meta.name}`, 650, 102);
+      ctx.fillStyle = '#18181b'; ctx.font = '600 28px -apple-system, sans-serif';
+      ctx.fillText(`To: ${d.boss}`, 110, 224); ctx.fillText(`From: ${d.you}`, 110, 274); ctx.fillText(`Subject: ${d.subject}`, 110, 326);
+      ctx.font = '400 32px -apple-system, sans-serif';
+      d.body.split('\n').forEach((line, i) => ctx.fillText(line.slice(0, 56), 112, 430 + i * 48));
+      ctx.fillStyle = '#8e929b'; ctx.font = '600 24px ui-monospace, monospace';
+      ctx.fillText(`1 OF ${state.quitCount.toLocaleString()} WHO WANTED TO QUIT TODAY`, 64, 1266);
+      ctx.fillStyle = '#f8fafc'; ctx.fillText(SITE_URL, 780, 1266);
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

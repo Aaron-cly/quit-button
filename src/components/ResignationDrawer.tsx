@@ -1,0 +1,545 @@
+import { useEffect, useRef, useState } from 'react';
+import { getCulpritLabel } from '../data/culprits';
+import { SPICE_META, type RenderedLetter } from '../data/templates';
+import { renderShareCardToCanvas, shareOrDownloadCard } from '../lib/shareCard';
+import { soundEngine } from '../lib/sound';
+import type { CulpritId, SpiceLevel } from '../types/protocol';
+import { HoldConfirmButton } from './HoldConfirmButton';
+import { SpiceDial } from './SpiceDial';
+
+interface ResignationDrawerProps {
+  fired: boolean;
+  drawerOpen: boolean;
+  onOpenDrawer: () => void;
+  onCloseDrawer: () => void;
+  spice: SpiceLevel;
+  onChangeSpice: (level: SpiceLevel) => void;
+  culprit: CulpritId | null;
+  bossName: string;
+  yourName: string;
+  lastDay: string;
+  customReason: string;
+  onChangeBossName: (value: string) => void;
+  onChangeYourName: (value: string) => void;
+  onChangeLastDay: (value: string) => void;
+  onChangeCustomReason: (value: string) => void;
+  letter: RenderedLetter;
+  wantToQuit24h: number;
+  hasSentEmail: boolean;
+  onConfirmSent: () => void;
+}
+
+export function ResignationDrawer({
+  fired,
+  drawerOpen,
+  onOpenDrawer,
+  onCloseDrawer,
+  spice,
+  onChangeSpice,
+  culprit,
+  bossName,
+  yourName,
+  lastDay,
+  customReason,
+  onChangeBossName,
+  onChangeYourName,
+  onChangeLastDay,
+  onChangeCustomReason,
+  letter,
+  wantToQuit24h,
+  hasSentEmail,
+  onConfirmSent,
+}: ResignationDrawerProps) {
+  const [copied, setCopied] = useState(false);
+  const [showCustomReason, setShowCustomReason] = useState(false);
+  const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const meta = SPICE_META[spice];
+  const culpritLabel = getCulpritLabel(culprit);
+  const mailtoHref = `mailto:?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}`;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Re-render 4:5 share card canvas whenever modal opens or letter data changes
+  useEffect(() => {
+    if (!cardModalOpen || !canvasRef.current) return;
+    void renderShareCardToCanvas(canvasRef.current, {
+      spice,
+      bossName: letter.bossName,
+      yourName: letter.yourName,
+      subject: letter.subject,
+      body: letter.body,
+      culpritLabel,
+      wantToQuit24h,
+    });
+  }, [
+    cardModalOpen,
+    spice,
+    letter.bossName,
+    letter.yourName,
+    letter.subject,
+    letter.body,
+    culpritLabel,
+    wantToQuit24h,
+  ]);
+
+  // Close drawer or card modal with Escape key
+  useEffect(() => {
+    if (!drawerOpen && !cardModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (cardModalOpen) setCardModalOpen(false);
+        else if (drawerOpen) onCloseDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, cardModalOpen, onCloseDrawer]);
+
+  const handleCopy = async () => {
+    const fullText = `Subject: ${letter.subject}\n\n${letter.body}`;
+    soundEngine.playCopyClick();
+    try {
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard fallback via temporary textarea
+      const ta = document.createElement('textarea');
+      ta.value = fullText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        setCopied(true);
+        if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+  };
+
+  const handleShareOrDownload = async (preferNativeShare: boolean) => {
+    if (!canvasRef.current) return;
+    soundEngine.playCopyClick();
+    const outcome = await shareOrDownloadCard(canvasRef.current, spice, preferNativeShare);
+    if (outcome === 'downloaded') {
+      setShareFeedback('Saved PNG ✓');
+      window.setTimeout(() => setShareFeedback(null), 2000);
+    } else if (outcome === 'shared') {
+      setShareFeedback('Ready to share ✓');
+      window.setTimeout(() => setShareFeedback(null), 2000);
+    }
+  };
+
+  const showPeek = fired && !drawerOpen;
+
+  return (
+    <>
+      {/* Peekable Bottom Sheet (FIRED state — keeps desk & button completely mashable) */}
+      <div
+        id="peek-sheet"
+        aria-hidden={!showPeek}
+        className={`drawer-sheet fixed inset-x-0 bottom-0 z-30 border-t px-4 sm:px-6 py-3.5 shadow-2xl ${
+          showPeek ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'
+        }`}
+        style={{
+          backgroundColor: 'var(--card)',
+          borderColor: 'var(--accent)',
+          boxShadow: '0 -10px 32px rgba(0,0,0,0.45)',
+        }}
+      >
+        <div
+          className="w-10 h-1 rounded-full mx-auto mb-2.5 opacity-30"
+          style={{ backgroundColor: 'var(--ink)' }}
+        />
+        <div className="flex items-center justify-between gap-3 max-w-[920px] mx-auto">
+          <div className="min-w-0">
+            <div
+              id="peek-badge"
+              className="font-ed-mono text-xs font-bold tracking-wider uppercase"
+              style={{ color: 'var(--accent)' }}
+            >
+              DRAFT READY // LEVEL {spice}: {meta.name}
+            </div>
+            <div
+              id="peek-preview"
+              className="text-xs truncate mt-0.5"
+              style={{ color: 'var(--ink2)' }}
+            >
+              Subject: {letter.subject}
+            </div>
+          </div>
+          <button
+            id="open-drawer-btn"
+            type="button"
+            tabIndex={showPeek ? 0 : -1}
+            onClick={onOpenDrawer}
+            className="shrink-0 font-ed-mono text-xs font-bold px-4 py-2 rounded-lg text-white cursor-pointer transition hover:brightness-110"
+            style={{ backgroundColor: 'var(--accent)' }}
+          >
+            OPEN DRAFT ↑
+          </button>
+        </div>
+      </div>
+
+      {/* VIEW 2: Full Resignation Letter Drawer (Preserved Dark Hardware C Console) */}
+      <div
+        id="full-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Resignation console"
+        aria-hidden={!drawerOpen}
+        className={`drawer-c drawer-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto ${
+          drawerOpen
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-full opacity-0 pointer-events-none'
+        }`}
+        style={{ backgroundColor: 'var(--cp-bg)', color: 'var(--cp-text)' }}
+      >
+        <div
+          className="sticky top-0 z-10 px-4 sm:px-6 py-3 border-b flex items-center justify-between gap-2"
+          style={{
+            backgroundColor: 'var(--cp-panel)',
+            borderColor: 'var(--cp-border)',
+          }}
+        >
+          <div>
+            <div className="font-ed-mono text-xs font-bold tracking-widest uppercase">
+              RESIGNATION CONSOLE
+            </div>
+            <div className="font-ed-mono text-xs" style={{ color: 'var(--cp-muted)' }}>
+              ZERO-LATENCY · NO ACCOUNT REQUIRED
+            </div>
+          </div>
+          <button
+            id="close-drawer-btn"
+            type="button"
+            tabIndex={drawerOpen ? 0 : -1}
+            onClick={() => {
+              setCardModalOpen(false);
+              onCloseDrawer();
+            }}
+            className="font-ed-mono text-xs px-2.5 py-1.5 rounded border cursor-pointer transition hover:brightness-110"
+            style={{
+              backgroundColor: 'var(--cp-panel-2)',
+              borderColor: 'var(--cp-border-strong)',
+              color: 'var(--cp-text)',
+            }}
+          >
+            ↓ BACK TO BUTTON
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-6 max-w-2xl w-full mx-auto space-y-4 flex-1">
+          {/* Ejection Confirmed Banner */}
+          {hasSentEmail && (
+            <div
+              id="ejection-banner"
+              role="status"
+              className="p-3 border font-ed-mono text-xs"
+              style={{
+                backgroundColor: 'rgba(52, 211, 153, 0.14)',
+                borderColor: 'var(--cp-green)',
+                color: 'var(--cp-green)',
+                borderRadius: 'var(--cp-radius)',
+              }}
+            >
+              ✓ EJECTION CONFIRMED // GODSPEED. LOGGED TO GLOBAL BOARD.
+            </div>
+          )}
+
+          {/* Spice Dial */}
+          <SpiceDial spice={spice} onChange={onChangeSpice} />
+
+          {/* Structured Inline Fields */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label className="block space-y-1">
+                <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
+                  BOSS&apos;S NAME
+                </span>
+                <input
+                  id="field-boss"
+                  type="text"
+                  value={bossName}
+                  maxLength={32}
+                  onChange={(e) => onChangeBossName(e.target.value)}
+                  placeholder="Alex"
+                  className="w-full px-2.5 py-1.5 text-xs border"
+                  style={{
+                    backgroundColor: 'var(--cp-counter-bg)',
+                    borderColor: 'var(--cp-border-strong)',
+                    color: 'var(--cp-text)',
+                    borderRadius: 'var(--cp-radius)',
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
+                  YOUR NAME
+                </span>
+                <input
+                  id="field-you"
+                  type="text"
+                  value={yourName}
+                  maxLength={32}
+                  onChange={(e) => onChangeYourName(e.target.value)}
+                  placeholder="Jordan"
+                  className="w-full px-2.5 py-1.5 text-xs border"
+                  style={{
+                    backgroundColor: 'var(--cp-counter-bg)',
+                    borderColor: 'var(--cp-border-strong)',
+                    color: 'var(--cp-text)',
+                    borderRadius: 'var(--cp-radius)',
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
+                  LAST DAY (+14D)
+                </span>
+                <input
+                  id="field-date"
+                  type="text"
+                  value={lastDay}
+                  maxLength={28}
+                  onChange={(e) => onChangeLastDay(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border"
+                  style={{
+                    backgroundColor: 'var(--cp-counter-bg)',
+                    borderColor: 'var(--cp-border-strong)',
+                    color: 'var(--cp-text)',
+                    borderRadius: 'var(--cp-radius)',
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Optional Expandable Custom Reason (max 90 chars) */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowCustomReason((prev) => !prev)}
+                className="font-ed-mono text-xs cursor-pointer transition hover:opacity-100 opacity-80"
+                style={{ color: 'var(--cp-muted)' }}
+                aria-expanded={showCustomReason}
+              >
+                {showCustomReason ? '− Hide custom reason' : '+ Add custom reason (optional)'}
+              </button>
+
+              {showCustomReason && (
+                <div className="mt-1.5 space-y-1">
+                  <div className="flex items-center justify-between font-ed-mono text-xs">
+                    <label htmlFor="field-reason" style={{ color: 'var(--cp-muted)' }}>
+                      CUSTOM REASON (REPLACES DEFAULT LINE)
+                    </label>
+                    <span style={{ color: 'var(--cp-muted)' }}>{customReason.length}/90</span>
+                  </div>
+                  <input
+                    id="field-reason"
+                    type="text"
+                    value={customReason}
+                    maxLength={90}
+                    onChange={(e) => onChangeCustomReason(e.target.value)}
+                    placeholder="Leave blank to use the built-in line..."
+                    className="w-full px-2.5 py-1.5 text-xs border"
+                    style={{
+                      backgroundColor: 'var(--cp-counter-bg)',
+                      borderColor: 'var(--cp-border-strong)',
+                      color: 'var(--cp-text)',
+                      borderRadius: 'var(--cp-radius)',
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Crisp Light-Mode Email Preview Sheet */}
+          <div className="rounded-xl bg-[#fafafa] text-[#18181b] border border-zinc-300 shadow-lg overflow-hidden select-text">
+            <div className="px-3.5 py-2.5 bg-zinc-100 border-b border-zinc-200 space-y-1 text-xs">
+              <div className="flex gap-2">
+                <span className="text-zinc-500 w-14 shrink-0">To:</span>
+                <span id="draft-to" className="font-medium truncate">
+                  {letter.bossName}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <span className="text-zinc-500 w-14 shrink-0">From:</span>
+                <span className="font-medium truncate">{letter.yourName}</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="text-zinc-500 w-14 shrink-0">Subject:</span>
+                <span id="draft-subject" className="font-semibold">
+                  {letter.subject}
+                </span>
+              </div>
+            </div>
+            <div id="draft-body" className="p-3.5 sm:p-4 text-sm leading-relaxed whitespace-pre-line">
+              {letter.body}
+            </div>
+            {culpritLabel && (
+              <div className="px-3.5 sm:px-4 pb-3.5">
+                <span className="inline-block font-ed-mono text-xs font-bold uppercase tracking-wider px-2 py-1 rounded bg-zinc-900 text-zinc-50">
+                  TRIGGER: {culpritLabel}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Output Action Row */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              id="btn-copy"
+              type="button"
+              onClick={handleCopy}
+              className="font-ed-mono text-xs font-bold py-2.5 px-2 border cursor-pointer transition hover:brightness-110"
+              style={{
+                backgroundColor: 'var(--cp-panel-2)',
+                borderColor: copied ? 'var(--cp-green)' : 'var(--cp-border-strong)',
+                color: copied ? 'var(--cp-green)' : 'var(--cp-text)',
+                borderRadius: 'var(--cp-radius)',
+              }}
+            >
+              {copied ? 'COPIED ✓' : 'COPY TEXT'}
+            </button>
+
+            <a
+              id="btn-mailto"
+              href={mailtoHref}
+              className="font-ed-mono text-xs font-bold py-2.5 px-2 border text-center transition hover:brightness-110 flex items-center justify-center no-underline"
+              style={{
+                backgroundColor: 'var(--cp-panel-2)',
+                borderColor: 'var(--cp-border-strong)',
+                color: 'var(--cp-text)',
+                borderRadius: 'var(--cp-radius)',
+              }}
+            >
+              OPEN EMAIL
+            </a>
+
+            <button
+              id="btn-share-card"
+              type="button"
+              onClick={() => {
+                soundEngine.playCopyClick();
+                setCardModalOpen(true);
+              }}
+              className="font-ed-mono text-xs font-bold py-2.5 px-2 text-white cursor-pointer transition hover:brightness-110"
+              style={{
+                backgroundColor: 'var(--cp-accent)',
+                borderRadius: 'var(--cp-radius)',
+              }}
+            >
+              4:5 CARD ↗
+            </button>
+          </div>
+
+          {/* Hold 1.5s · I Actually Sent It */}
+          <HoldConfirmButton hasSentEmail={hasSentEmail} onConfirm={onConfirmSent} />
+        </div>
+      </div>
+
+      {/* VIEW 3: 4:5 Share Card Preview Modal (1080x1350 Native Canvas) */}
+      {cardModalOpen && (
+        <div
+          id="share-card-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="4:5 Share Card preview"
+          className="drawer-c fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
+          style={{ backgroundColor: 'rgba(8, 11, 13, 0.92)' }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border p-4 space-y-3 shadow-2xl"
+            style={{
+              backgroundColor: 'var(--cp-panel)',
+              borderColor: 'var(--cp-border-strong)',
+              color: 'var(--cp-text)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-ed-mono text-xs font-bold uppercase tracking-wider m-0">
+                  4:5 SHARE CARD
+                </h2>
+                <p className="font-ed-mono text-xs m-0" style={{ color: 'var(--cp-muted)' }}>
+                  1080×1350 PNG · READY FOR GROUP CHATS
+                </p>
+              </div>
+              <button
+                id="back-from-card-btn"
+                type="button"
+                onClick={() => setCardModalOpen(false)}
+                className="font-ed-mono text-xs px-2.5 py-1.5 rounded border cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--cp-panel-2)',
+                  borderColor: 'var(--cp-border-strong)',
+                  color: 'var(--cp-text)',
+                }}
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+
+            <div className="flex justify-center">
+              <canvas
+                ref={canvasRef}
+                id="share-canvas"
+                width={1080}
+                height={1350}
+                className="w-full max-w-[340px] rounded-xl shadow-2xl border"
+                style={{ borderColor: 'var(--cp-border-strong)' }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                id="share-card-primary-btn"
+                type="button"
+                onClick={() => handleShareOrDownload(true)}
+                className="font-ed-mono text-xs font-bold py-2.5 px-3 text-white cursor-pointer transition hover:brightness-110"
+                style={{
+                  backgroundColor: 'var(--cp-accent)',
+                  borderRadius: 'var(--cp-radius)',
+                }}
+              >
+                {shareFeedback ?? 'SHARE / SAVE PNG'}
+              </button>
+
+              <button
+                id="download-card-btn"
+                type="button"
+                onClick={() => handleShareOrDownload(false)}
+                className="font-ed-mono text-xs font-bold py-2.5 px-3 border cursor-pointer transition hover:brightness-110"
+                style={{
+                  backgroundColor: 'var(--cp-panel-2)',
+                  borderColor: 'var(--cp-border-strong)',
+                  color: 'var(--cp-text)',
+                  borderRadius: 'var(--cp-radius)',
+                }}
+              >
+                DOWNLOAD PNG
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

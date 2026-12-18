@@ -1,0 +1,195 @@
+const STORAGE_KEY = 'quit_button_v1';
+
+export type SurfaceMode = 'dark' | 'light';
+
+export interface LocalUserState {
+  firstPressDate: string; // YYYY-MM-DD (empty if never pressed)
+  pressDays: string[]; // Unique YYYY-MM-DD dates pressed
+  totalLocalPresses: number; // Cumulative local impacts
+  hasSentEmail: boolean; // 1-per-device guard for Counter #2
+  sentTimestamp?: number;
+  soundMuted: boolean;
+  surfacePreference?: SurfaceMode;
+  lastFields: {
+    bossName: string;
+    yourName: string;
+    lastDay: string;
+  };
+}
+
+export function getTodayIsoDate(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getDefaultLastDay(now = new Date()): string {
+  const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  return future.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatShortDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function createDefaultLocalState(now = new Date()): LocalUserState {
+  return {
+    firstPressDate: '',
+    pressDays: [],
+    totalLocalPresses: 0,
+    hasSentEmail: false,
+    soundMuted: false,
+    lastFields: {
+      bossName: 'Alex',
+      yourName: 'Jordan',
+      lastDay: getDefaultLastDay(now),
+    },
+  };
+}
+
+export function loadLocalState(now = new Date()): LocalUserState {
+  const fallback = createDefaultLocalState(now);
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<LocalUserState>;
+
+    const pressDays = Array.isArray(parsed.pressDays)
+      ? parsed.pressDays.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : [];
+
+    const firstPressDate =
+      typeof parsed.firstPressDate === 'string' ? parsed.firstPressDate : pressDays[0] ?? '';
+
+    const surfacePreference =
+      parsed.surfacePreference === 'dark' || parsed.surfacePreference === 'light'
+        ? parsed.surfacePreference
+        : undefined;
+
+    return {
+      firstPressDate,
+      pressDays: Array.from(new Set(pressDays)).sort(),
+      totalLocalPresses:
+        typeof parsed.totalLocalPresses === 'number' && Number.isFinite(parsed.totalLocalPresses)
+          ? Math.max(0, Math.floor(parsed.totalLocalPresses))
+          : 0,
+      hasSentEmail: Boolean(parsed.hasSentEmail),
+      sentTimestamp: typeof parsed.sentTimestamp === 'number' ? parsed.sentTimestamp : undefined,
+      soundMuted: Boolean(parsed.soundMuted),
+      surfacePreference,
+      lastFields: {
+        bossName:
+          typeof parsed.lastFields?.bossName === 'string' && parsed.lastFields.bossName.length <= 32
+            ? parsed.lastFields.bossName
+            : fallback.lastFields.bossName,
+        yourName:
+          typeof parsed.lastFields?.yourName === 'string' && parsed.lastFields.yourName.length <= 32
+            ? parsed.lastFields.yourName
+            : fallback.lastFields.yourName,
+        lastDay:
+          typeof parsed.lastFields?.lastDay === 'string' &&
+          parsed.lastFields.lastDay.trim().length > 0 &&
+          parsed.lastFields.lastDay.length <= 28
+            ? parsed.lastFields.lastDay
+            : fallback.lastFields.lastDay,
+      },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLocalState(state: LocalUserState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore private-mode / quota errors
+  }
+}
+
+export function recordLocalPress(state: LocalUserState, now = new Date()): LocalUserState {
+  const today = getTodayIsoDate(now);
+  const pressDays = state.pressDays.includes(today)
+    ? state.pressDays
+    : [...state.pressDays, today].sort();
+  const firstPressDate = state.firstPressDate || pressDays[0] || today;
+
+  return {
+    ...state,
+    firstPressDate,
+    pressDays,
+    totalLocalPresses: state.totalLocalPresses + 1,
+  };
+}
+
+export function recordLocalSent(state: LocalUserState, now = new Date()): LocalUserState {
+  return {
+    ...state,
+    hasSentEmail: true,
+    sentTimestamp: now.getTime(),
+  };
+}
+
+export interface RepeatCalloutInfo {
+  tone: 'good' | 'warn';
+  message: string;
+}
+
+/**
+ * Escalating Repeat-Visit Callout Priority (Spec 01 §6):
+ * 1. hasSentEmail === true
+ * 2. pressDays.length >= 5
+ * 3. pressDays.length >= 2
+ * 4. sessionImpacts >= 4
+ * 5. Default: hidden (null)
+ */
+export function getRepeatCallout(
+  state: LocalUserState,
+  sessionImpacts: number,
+): RepeatCalloutInfo | null {
+  if (state.hasSentEmail) {
+    return {
+      tone: 'good',
+      message: 'Departure logged. Welcome to the other side.',
+    };
+  }
+
+  const formattedDate = state.firstPressDate ? formatShortDate(state.firstPressDate) : 'recently';
+
+  if (state.pressDays.length >= 5) {
+    return {
+      tone: 'warn',
+      message: `You've hit this on ${state.pressDays.length} different days since ${formattedDate}. Just send Level 2 already.`,
+    };
+  }
+
+  if (state.pressDays.length >= 2) {
+    return {
+      tone: 'warn',
+      message: `Back again? Day ${state.pressDays.length} since ${formattedDate}. Still pretending it's fine?`,
+    };
+  }
+
+  if (sessionImpacts >= 4) {
+    return {
+      tone: 'warn',
+      message: `${sessionImpacts} impacts this session. Your keyboard didn't schedule that meeting.`,
+    };
+  }
+
+  return null;
+}

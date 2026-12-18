@@ -1,0 +1,446 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Scoped to .app-stage so Dark & Light tokens switch cleanly */
+.app-stage {
+  --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", ui-serif, serif;
+  --f-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--f-body);
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+
+/* Surface 1: Dark (Overtime Office) — Default */
+.surface-dark {
+  --paper: #0d1316;
+  --wall-top: #10191e;
+  --wall-bottom: #0b1115;
+  --card: #141d21;
+  --card2: #1a2428;
+  --ink: #e1e9e6;
+  --ink2: #a3b2af;
+  --ink3: #7e8e8a;
+  --rule: #263439;
+  --rule2: #1c272b;
+  --accent: #ff3b1f;
+  --accent-soft: rgba(255, 59, 31, 0.16);
+  --stamp: #4cc0af;
+  --stamp-soft: rgba(76, 192, 175, 0.14);
+  --good: #5cc38b;
+  --warn: #e2b04c;
+  --shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 18px 40px -14px rgba(0, 0, 0, 0.75);
+
+  /* Button C Physical Desk Gadget Housing (Matte Graphite) */
+  --hw-well: #121518;
+  --hw-ring: #2e353c;
+  --hw-socket: #07090b;
+  --hw-chip-active-bg: #e1e9e6;
+  --hw-chip-active-ink: #0d1316;
+  --desk-pill-bg: rgba(13, 19, 22, 0.84);
+
+  /* Office Desk Scene Palette (Dark Overtime Walnut & Slate) */
+  --desk-wood: #28211c;
+  --desk-wood-grain: #1e1814;
+  --desk-front: #181310;
+  --desk-front-hi: #3b3129;
+  --desk-mat: #141e24;
+  --desk-mat-stitch: #283a44;
+  --desk-mat-border: #2d404b;
+  --desk-under: #090e11;
+  --obj-body: #1e2c34;
+  --obj-body-dark: #131c22;
+  --obj-body-hi: #2e414c;
+  --obj-stroke: #4d6672;
+  --obj-stroke-soft: #2c3e47;
+  --keycap: #283740;
+  --keycap-hi: #344752;
+  --keycap-mod: #1c272e;
+  --screen-glow: rgba(76, 192, 175, 0.16);
+  --mug-body: #e2eae7;
+  --mug-shade: #b8c6c1;
+  --coaster: #6e4f38;
+  --coffee: #3d2315;
+  --paper-sheet: #dce4e1;
+  --paper-line: #9aa9a4;
+  --sticky-bg: #e7bf5e;
+  --sticky-ink: #3e2d08;
+  --plant-pot: #b86b4b;
+  --plant-leaf-1: #3e9271;
+  --plant-leaf-2: #2b6a52;
+  --clock-face: #e4ece9;
+  --clock-rim: #3e545e;
+  --clock-hand: #13212a;
+  --arm-spill: rgba(255, 59, 31, 0.34);
+}
+
+/* Surface 2: Light (Daylight Office) */
+.surface-light {
+  --paper: #ebf0ed;
+  --wall-top: #f1f5f2;
+  --wall-bottom: #e4ece8;
+  --card: #f7faf8;
+  --card2: #eef3f0;
+  --ink: #13212a;
+  --ink2: #4a5a61;
+  --ink3: #5f6e72;
+  --rule: #c7d2ce;
+  --rule2: #d4dfdb;
+  --accent: #d92b14;
+  --accent-soft: rgba(217, 43, 20, 0.1);
+  --stamp: #0f6e68;
+  --stamp-soft: #dcedea;
+  --good: #2b7a4e;
+  --warn: #a8730f;
+  --shadow: 0 2px 0 rgba(19, 33, 42, 0.06), 0 16px 34px -14px rgba(19, 33, 42, 0.22);
+
+  --hw-well: #171a1e;
+  --hw-ring: #30363e;
+  --hw-socket: #0b0d0f;
+  --hw-chip-active-bg: #13212a;
+  --hw-chip-active-ink: #f7faf8;
+  --desk-pill-bg: rgba(247, 250, 248, 0.9);
+
+  --desk-wood: #d9c4a4;
+  --desk-wood-grain: #c8b08e;
+  --desk-front: #b89d7a;
+  --desk-front-hi: #ebdcbe;
+  --desk-mat: #dde5e1;
+  --desk-mat-stitch: #aebfb9;
+  --desk-mat-border: #b5c5bf;
+  --desk-under: #e1e8e4;
+  --obj-body: #f5f9f7;
+  --obj-body-dark: #cbd6d2;
+  --obj-body-hi: #ffffff;
+  --obj-stroke: #5a6e74;
+  --obj-stroke-soft: #a5b5b1;
+  --keycap: #f8fbf9;
+  --keycap-hi: #ffffff;
+  --keycap-mod: #dce4e1;
+  --screen-glow: rgba(15, 110, 104, 0.14);
+  --mug-body: #ffffff;
+  --mug-shade: #d6e0dc;
+  --coaster: #c09a72;
+  --coffee: #56331f;
+  --paper-sheet: #ffffff;
+  --paper-line: #b3c2bd;
+  --sticky-bg: #f6df7e;
+  --sticky-ink: #574208;
+  --plant-pot: #c87958;
+  --plant-leaf-1: #3e8465;
+  --plant-leaf-2: #2b624a;
+  --clock-face: #ffffff;
+  --clock-rim: #5a6e74;
+  --clock-hand: #13212a;
+  --arm-spill: rgba(217, 43, 20, 0.24);
+}
+
+.font-ed-display {
+  font-family: var(--f-display);
+}
+
+.font-ed-mono {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Asymmetric Hero Grid (Mobile thumb-first -> Desktop 2-col) */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hero-block-story {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.hero-block-hardware {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.hero-block-telemetry {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+@media (min-width: 768px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.06fr);
+  }
+
+  .hero-block-story {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .hero-block-telemetry {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .hero-block-hardware {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Button C Responsive Socket & Cap Dimensions */
+.button-socket-c {
+  width: 124px;
+  height: 124px;
+}
+
+.abort-button-c-size {
+  width: 104px;
+  height: 104px;
+}
+
+@media (min-width: 640px) {
+  .button-socket-c {
+    width: 156px;
+    height: 156px;
+  }
+
+  .abort-button-c-size {
+    width: 132px;
+    height: 132px;
+  }
+}
+
+/* Locked Button C Seated Directly on Desk */
+.cover-perspective {
+  perspective: 760px;
+}
+
+.desk-button-housing {
+  background: linear-gradient(165deg, #24292f 0%, var(--hw-well) 48%, #0c0e10 100%);
+  border: 1.5px solid var(--hw-ring);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    0 6px 0 #090b0d,
+    0 18px 28px -4px rgba(0, 0, 0, 0.65);
+  transition: box-shadow 260ms ease, border-color 260ms ease;
+}
+
+.desk-button-housing.is-armed {
+  border-color: rgba(255, 69, 38, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.65),
+    0 6px 0 #1b0c09,
+    0 0 42px -4px var(--arm-spill),
+    0 18px 30px -4px rgba(0, 0, 0, 0.72);
+}
+
+.acrylic-cover-c {
+  transform-origin: top center;
+  transform: rotateX(0deg);
+  transition: transform 340ms cubic-bezier(0.22, 1.32, 0.36, 1), opacity 220ms ease;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.13) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  border-radius: 20px;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.35),
+    0 12px 26px rgba(0, 0, 0, 0.52);
+}
+
+.acrylic-cover-c.is-open {
+  transform: rotateX(112deg) translateY(-10px);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.abort-button-c {
+  background: radial-gradient(circle at 38% 30%, #ff4526, #c8230c 78%);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.36),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.48),
+    0 7px 0 #591106,
+    0 12px 24px rgba(0, 0, 0, 0.68);
+  transition: transform 65ms ease, box-shadow 65ms ease, filter 180ms ease;
+}
+
+.abort-button-c.is-armed {
+  box-shadow:
+    inset 0 3px 8px rgba(255, 255, 255, 0.44),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.42),
+    0 7px 0 #661307,
+    0 0 36px rgba(255, 59, 31, 0.5),
+    0 12px 28px rgba(0, 0, 0, 0.72);
+}
+
+.abort-button-c:active,
+.abort-button-c.is-pressed {
+  transform: translateY(5px) scale(0.985);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.45),
+    0 2px 0 #591106,
+    0 0 46px rgba(255, 59, 31, 0.58),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+.desk-armed-glow {
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(circle at 50% 62%, var(--arm-spill) 0%, transparent 56%);
+}
+
+.desk-armed-glow.is-armed {
+  opacity: 1;
+}
+
+/* Animations */
+@keyframes steam-rise {
+  0% {
+    transform: translateY(2px);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-9px);
+    opacity: 0.1;
+  }
+}
+
+.steam-1 {
+  animation: steam-rise 3.1s ease-in-out infinite;
+}
+
+.steam-2 {
+  animation: steam-rise 3.1s ease-in-out 1.3s infinite;
+}
+
+@keyframes clock-second-tick {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.clock-second {
+  transform-origin: 48px 48px;
+  animation: clock-second-tick 60s steps(60) infinite;
+}
+
+@keyframes hardware-shake {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-3px, 2px);
+  }
+  45% {
+    transform: translate(3px, -2px);
+  }
+  70% {
+    transform: translate(-2px, 1px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.shake-hit {
+  animation: hardware-shake 160ms ease-out;
+}
+
+@keyframes desk-jostle {
+  0% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(2px);
+  }
+  60% {
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.desk-jostle-hit {
+  animation: desk-jostle 190ms ease-out;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.dot-pulse {
+  animation: pulse-dot 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steam-1,
+  .steam-2,
+  .clock-second,
+  .dot-pulse,
+  .shake-hit,
+  .desk-jostle-hit {
+    animation: none !important;
+  }
+}
+
+.drawer-sheet {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+/* View 2 Drawer preserved Hardware Minimal (C) dark palette */
+.drawer-c {
+  --cp-bg: #111214;
+  --cp-panel: #181a1d;
+  --cp-panel-2: #202327;
+  --cp-border: #2a2d32;
+  --cp-border-strong: #3d424a;
+  --cp-text: #f4f4f5;
+  --cp-muted: #8e929b;
+  --cp-accent: #ff3b1f;
+  --cp-green: #34d399;
+  --cp-counter-bg: #0d0e10;
+  --cp-radius: 12px;
+}
+
+/* Accessible focus outlines */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent, #ff3b1f);
+  outline-offset: 2px;
+}
