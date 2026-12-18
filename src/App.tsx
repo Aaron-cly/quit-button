@@ -6,7 +6,6 @@ import { EnvelopeRevealOverlay } from './components/EnvelopeRevealOverlay';
 import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
-import { RepeatCallout } from './components/RepeatCallout';
 import { ResignationDrawer } from './components/ResignationDrawer';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
@@ -77,7 +76,6 @@ export function App() {
   // Resignation draft controls
   const [culprit, setCulprit] = useState<CulpritId | null>(null);
   const [spice, setSpice] = useState<SpiceLevel>(1);
-  const [customReason, setCustomReason] = useState('');
 
   const realtimeClientRef = useRef<RealtimeClient | null>(null);
   const lastGlobalPressAtRef = useRef<number>(0);
@@ -161,7 +159,6 @@ export function App() {
         bossName: localState.lastFields.bossName,
         yourName: localState.lastFields.yourName,
         lastDay: localState.lastFields.lastDay,
-        customReason,
       }),
     [
       culprit,
@@ -169,7 +166,6 @@ export function App() {
       localState.lastFields.bossName,
       localState.lastFields.yourName,
       localState.lastFields.lastDay,
-      customReason,
     ],
   );
 
@@ -406,14 +402,6 @@ export function App() {
              borderColor: 'var(--rule)',
              boxShadow: 'var(--shadow)',
            }}>
-        {/* Top Utility Hairline Bar */}
-        <TopUtilityBar
-          soundMuted={localState.soundMuted}
-          onToggleSound={handleToggleSound}
-          surface={surface}
-          onToggleSurface={handleToggleSurface}
-        />
-
         {/* HERO ZONE: Editorial Office Wall (Left) + Locked Overhead Desk Scene (Right) */}
         <main
           className="relative overflow-hidden border-b flex-1"
@@ -422,7 +410,15 @@ export function App() {
             borderColor: 'var(--rule2)',
           }}
         >
-          <div className="relative z-10 px-5 sm:px-8 py-6 sm:py-8">
+          {/* Top-Right Utility Pill */}
+          <TopUtilityBar
+            soundMuted={localState.soundMuted}
+            onToggleSound={handleToggleSound}
+            surface={surface}
+            onToggleSurface={handleToggleSurface}
+          />
+
+          <div className="relative z-10 px-5 sm:px-8 pt-2.5 sm:pt-3 pb-6 sm:pb-8">
             <section id="hero-grid" className="hero-grid gap-6 sm:gap-7 items-center">
               {/* BLOCK A: Editorial Title, Collision-Free 4:47 Analog Clock & Lede */}
               <div id="block-story" className="hero-block-story space-y-3 min-w-0">
@@ -453,8 +449,6 @@ export function App() {
                   email. Lift the guard, press the button, and get a resignation draft ready before
                   your next weekly 1-on-1.
                 </p>
-
-                <RepeatCallout callout={repeatCallout} />
               </div>
 
               {/* BLOCK B: Locked Scene 1 — Next to Keyboard (Overhead Office Desk) */}
@@ -466,6 +460,7 @@ export function App() {
                 impactSeq={impactSeq}
                 buttonBroken={buttonBroken}
                 buttonBurstSeq={buttonBurstSeq}
+                repeatCallout={repeatCallout}
                 onOpenCover={handleOpenCover}
                 onCloseCover={handleCloseCover}
                 onPressQuit={handlePressQuit}
@@ -517,14 +512,13 @@ export function App() {
         spice={spice}
         onChangeSpice={handleChangeSpice}
         culprit={culprit}
+        onSelectCulprit={handleSelectCulprit}
         bossName={localState.lastFields.bossName}
         yourName={localState.lastFields.yourName}
         lastDay={localState.lastFields.lastDay}
-        customReason={customReason}
         onChangeBossName={(v) => handleFieldChange('bossName', v)}
         onChangeYourName={(v) => handleFieldChange('yourName', v)}
         onChangeLastDay={(v) => handleFieldChange('lastDay', v)}
-        onChangeCustomReason={setCustomReason}
         letter={letter}
         wantToQuit24h={displayedQuit24h}
         hasSentEmail={localState.hasSentEmail}

@@ -1,5 +1,18 @@
 # Project Rules
 
+## Prioritize Phone View (Mobile-First)
+
+Treat phone viewports as the primary experience for all UI, layout, and interaction decisions:
+
+1. **Design mobile-first:**
+   - Optimize layouts, spacing, typography, and visual hierarchy for narrow portrait phone screens first (e.g. ~375–430px width), then progressively enhance for larger screens (`sm:` / `md:` / desktop) without compromising the phone experience.
+   - Avoid horizontal overflow, cramped controls, hover-only interactions, or desktop-sized elements that feel awkward on a phone.
+2. **Optimize for touch and mobile browsers:**
+   - Keep interactive controls thumb-friendly with comfortable touch targets and spacing.
+   - Respect mobile viewport behavior (e.g. `dvh`/`svh` over fixed `vh` where appropriate, safe-area insets, and avoiding accidental zoom/scroll issues).
+3. **Verify on phone view first:**
+   - When reviewing or testing UI changes, check mobile viewport sizing and interactions first before desktop.
+
 ## Local Development Server & Phone Access
 
 When starting the local dev servers for this project:

@@ -52,6 +52,15 @@ describe('Resignation 36-template matrix', () => {
     }
   });
 
+  it('places the lastDay phrase at the end of the final body paragraph for every template', () => {
+    for (const template of TEMPLATES) {
+      const paragraphs = template.body.split('\n\n');
+      expect(paragraphs.length).toBe(4);
+      expect(paragraphs[1]).not.toContain('{lastDay}');
+      expect(paragraphs[2]).toMatch(/\{lastDay\}\.$/);
+    }
+  });
+
   it('cleanly substitutes customReason with terminal punctuation', () => {
     const rendered = renderLetter({
       culprit: 'pointless-meeting',

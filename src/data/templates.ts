@@ -34,9 +34,9 @@ export const TEMPLATES: readonly LetterTemplate[] = [
       'After careful consideration, I have decided it is time to take the next step in my career.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation from my position, effective {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation from my position. {reasonClause}
 
-I appreciate the opportunities I have had with the team and am committed to documenting my current work to ensure a smooth handoff over the next two weeks.
+I appreciate the opportunities I have had with the team and am committed to documenting my current work to ensure a smooth handoff over the next two weeks. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -48,9 +48,9 @@ Best regards,
     defaultReason: 'I am moving on to another role.',
     body: `{bossName},
 
-I am resigning from my position. My final day will be {lastDay}. {reasonClause}
+I am resigning from my position. {reasonClause}
 
-Please send offboarding instructions and equipment return details via email so I can wrap up cleanly before then.
+Please send offboarding instructions and equipment return details via email so I can wrap up cleanly. My final day will be {lastDay}.
 
 — {yourName}`,
   },
@@ -62,9 +62,9 @@ Please send offboarding instructions and equipment return details via email so I
       'I am pivoting toward opportunities with a clearer return on investment for my sanity.',
     body: `Hi {bossName},
 
-To ensure full visibility and stakeholder alignment, I am proactively sunsetting my tenure here effective {lastDay}. {reasonClause}
+To ensure full visibility and stakeholder alignment, I am proactively sunsetting my tenure here. {reasonClause}
 
-I will leave detailed notes in our shared drive so nothing slips through the cracks. Wishing the team continued synergy and endless momentum!
+I will leave detailed notes in our shared drive so nothing slips through the cracks. Wishing the team continued synergy and endless momentum! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -72,14 +72,14 @@ Warmly,
   {
     spice: 4,
     culprit: 'general',
-    subject: 'Declined: Employment (Recurring)',
+    subject: 'Per my last shred of sanity, I quit',
     defaultReason:
-      'Spiritually I left the building three quarters ago and my body is finally catching up.',
+      'My soul left my body sometime around Q3 and I am finally going to look for it.',
     body: `{bossName},
 
-I am pulling the ejection handle. My last day is {lastDay}. {reasonClause}
+Every notification on my laptop now triggers my fight-or-flight response, and I am officially choosing flight. {reasonClause}
 
-Please do not put fifteen minutes on my calendar to "unpack this." I am closing my laptop, muting Slack forever, and walking directly into the ocean.
+I will be mentally checked out for the rest of my notice, which honestly shouldn't look much different from this past month. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -95,9 +95,9 @@ Please do not put fifteen minutes on my calendar to "unpack this." I am closing 
       'I am moving toward a role that gives me more uninterrupted focus time for deep work.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, effective {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-I will document my open projects and handoff notes asynchronously over the next two weeks so the transition stays smooth for everyone on the team.
+I will document my open projects and handoff notes asynchronously over the next two weeks so the transition stays smooth for everyone on the team. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -109,9 +109,9 @@ Best regards,
     defaultReason: 'This notice could have been an email, so I made it one.',
     body: `{bossName},
 
-I am resigning from my role. My last day is {lastDay}. {reasonClause}
+I am resigning from my role. {reasonClause}
 
-Please send offboarding instructions asynchronously—this does not require a quick sync, a debrief, or a follow-up huddle.
+Please send offboarding instructions asynchronously—this does not require a quick sync, a debrief, or a follow-up huddle. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -123,9 +123,9 @@ Please send offboarding instructions asynchronously—this does not require a qu
       'I want to give the calendar back to folks who truly enjoy circling back on action items.',
     body: `Hi {bossName},
 
-Following our latest alignment pre-meeting for next week's brainstorm sync, I have decided to sunset my tenure here effective {lastDay}. {reasonClause}
+Following our latest alignment pre-meeting for next week's brainstorm sync, I have decided to sunset my tenure here. {reasonClause}
 
-I have dropped my transition notes in a doc so we do not need a 45-minute walkthrough. Wishing the team continued synergy!
+I have dropped my transition notes in a doc so we do not need a 45-minute walkthrough. Wishing the team continued synergy! My last day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -138,9 +138,9 @@ Warmly,
       'My calendar looks like a game of Tetris played by someone who hates productivity.',
     body: `{bossName},
 
-If I sit through one more 45-minute Zoom where someone shares their screen just to read a bullet list out loud, I will ascend to another plane of existence. My last day is {lastDay}. {reasonClause}
+If I sit through one more 45-minute Zoom where someone shares their screen just to read a bullet list out loud, I will ascend to another plane of existence. {reasonClause}
 
-Please remove me from the pre-meeting for the alignment sync.
+Please remove me from the pre-meeting for the alignment sync. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -156,9 +156,9 @@ Please remove me from the pre-meeting for the alignment sync.
       'I am stepping into a role with broader day-to-day autonomy and direct ownership.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, with my final day being {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-I have already organized my active deliverables, status trackers, and documentation so you have complete visibility during the transition.
+I have already organized my active deliverables, status trackers, and documentation so you have complete visibility during the transition. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -170,9 +170,9 @@ Best regards,
     defaultReason: 'I prefer working somewhere my green Slack dot is not a performance metric.',
     body: `{bossName},
 
-I am resigning from my role effective {lastDay}. {reasonClause}
+I am resigning from my role. {reasonClause}
 
-You do not need to schedule a five-minute check-in to review my progress on leaving. Everything will be documented in the tracker by end of day Friday.
+You do not need to schedule a five-minute check-in to review my progress on leaving. Everything will be documented in the tracker by end of day Friday. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -184,9 +184,9 @@ You do not need to schedule a five-minute check-in to review my progress on leav
       'I have realized I thrive best when I am trusted to draft an email without three rounds of font feedback.',
     body: `Hi {bossName},
 
-Just popping in with a proactive hourly update before you have to ping "got a sec?"—I am resigning effective {lastDay}. {reasonClause}
+Just popping in with a proactive hourly update before you have to ping "got a sec?"—I am officially resigning. {reasonClause}
 
-I have color-coded my offboarding spreadsheet by minute so you can follow along in real time. Best of luck!
+I have color-coded my offboarding spreadsheet by minute so you can follow along in real time. Best of luck! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -199,9 +199,9 @@ Warmly,
       'I am leaving because stepping away for four minutes to refill water should not trigger a welfare check.',
     body: `{bossName},
 
-Congratulations—you no longer have to hover over my Google Docs cursor like a hawk watching a field mouse. My last day is {lastDay}. {reasonClause}
+Congratulations—you no longer have to hover over my Google Docs cursor like a hawk watching a field mouse. {reasonClause}
 
-Yes, I am sure. No, you cannot proofread this resignation letter before I hit send.
+Yes, I am sure. No, you cannot proofread this resignation letter before I hit send. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -217,9 +217,9 @@ Yes, I am sure. No, you cannot proofread this resignation letter before I hit se
       'I am prioritizing a more sustainable pace and healthier boundaries outside working hours.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, with my last day being {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-Thank you for the experience here. I will work closely with the team during regular business hours over the next two weeks to hand off my responsibilities cleanly.
+Thank you for the experience here. I will work closely with the team during regular business hours over the next two weeks to hand off my responsibilities cleanly. My last day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -231,9 +231,9 @@ Best regards,
     defaultReason: 'I would like my Sundays back.',
     body: `{bossName},
 
-I am resigning from my role. My final day will be {lastDay}. {reasonClause}
+I am resigning from my role. {reasonClause}
 
-Please send offboarding details during normal weekday hours. I will complete my handoff before signing off for good on {lastDay}.
+Please send offboarding details during normal weekday hours so I can complete my handoff cleanly. My final day will be {lastDay}.
 
 — {yourName}`,
   },
@@ -245,9 +245,9 @@ Please send offboarding details during normal weekday hours. I will complete my 
       'My nervous system has flagged a recurring 4:00 PM Sunday bottleneck tied directly to this inbox.',
     body: `Hi {bossName},
 
-After a thorough weekend retrospective, I have decided to retire my tenure here effective {lastDay}. {reasonClause}
+After a thorough weekend retrospective, I have decided to retire my tenure here. {reasonClause}
 
-I am excited to experience a full 48-hour weekend without rehearsing Monday standup updates in the shower. Wishing the team a restful season ahead!
+I am excited to experience a full 48-hour weekend without rehearsing Monday standup updates in the shower. Wishing the team a restful season ahead! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -260,9 +260,9 @@ Warmly,
       'I heard a phantom Slack knock-brush chime at brunch today and knew it was over.',
     body: `{bossName},
 
-Every Sunday at 3:45 PM my soul leaves my body just thinking about Monday morning, so I am fixing the root cause. My last day is {lastDay}. {reasonClause}
+Every Sunday at 3:45 PM my soul leaves my body just thinking about Monday morning, so I am fixing the root cause. {reasonClause}
 
-Effective immediately, my weekend belongs to naps, overpriced coffee, and literally anything else.
+Effective immediately, my weekend belongs to naps, overpriced coffee, and literally anything else. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -278,9 +278,9 @@ Effective immediately, my weekend belongs to naps, overpriced coffee, and litera
       'I am moving into an environment with clearer role boundaries and structured career growth.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, effective {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-I appreciate working alongside everyone here and will do my part over the next two weeks to ensure all accounts and projects transition smoothly.
+I appreciate working alongside everyone here and will do my part over the next two weeks to ensure all accounts and projects transition smoothly. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -292,9 +292,9 @@ Best regards,
     defaultReason: 'I have enough relatives already and none of them put me on a PIP.',
     body: `{bossName},
 
-I am resigning from my position. My last day is {lastDay}. {reasonClause}
+I am resigning from my position. {reasonClause}
 
-Please keep my departure simple and skip the mandatory farewell pizza. Send offboarding paperwork whenever HR is ready.
+Please keep my departure simple and skip the mandatory farewell pizza. Send offboarding paperwork whenever HR is ready. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -306,9 +306,9 @@ Please keep my departure simple and skip the mandatory farewell pizza. Send offb
       'I am transitioning to an employer that expresses appreciation through payroll rather than lukewarm pepperoni.',
     body: `Hi {bossName},
 
-Since we are "all family here," I wanted to share a personal update: I am moving out effective {lastDay}. {reasonClause}
+Since we are "all family here," I wanted to share a personal update: I am officially moving out. {reasonClause}
 
-Thank you for the branded water bottle and the inspiring town halls about grit. Please feel free to divide my workload among my remaining cousins!
+Thank you for the branded water bottle and the inspiring town halls about grit. Please feel free to divide my workload among my remaining cousins! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -321,9 +321,9 @@ Warmly,
       'My actual family does not expect unpaid overtime in exchange for a room-temperature Friday pizza slice.',
     body: `{bossName},
 
-Consider this my official emancipation paperwork. My final day is {lastDay}. {reasonClause}
+Consider this my official emancipation paperwork. {reasonClause}
 
-You can keep my slice of breakroom pizza, my motivational Slack emoji, and the guilt trips about "showing up for the family." Do not invite me to Thanksgiving.
+You can keep my slice of breakroom pizza, my motivational Slack emoji, and the guilt trips about "showing up for the family." Do not invite me to Thanksgiving. My final day is {lastDay}.
 
 — {yourName}`,
   },
@@ -339,9 +339,9 @@ You can keep my slice of breakroom pizza, my motivational Slack emoji, and the g
       'I have accepted an offer that aligns more closely with my current market value and scope.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, with my last day being {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-I am grateful for what I have learned during my time here and will ensure my projects are thoroughly documented before my departure.
+I am grateful for what I have learned during my time here and will ensure my projects are thoroughly documented before my departure. My last day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -353,9 +353,9 @@ Best regards,
     defaultReason: 'My landlord does not accept "exceeds expectations" ratings in lieu of rent.',
     body: `{bossName},
 
-I am resigning from my role. My last day will be {lastDay}. {reasonClause}
+I am resigning from my role. {reasonClause}
 
-I am not interested in a last-minute counteroffer now that a budget has miraculously appeared. Please send offboarding instructions via email.
+I am not interested in a last-minute counteroffer now that a budget has miraculously appeared. Please send offboarding instructions via email. My last day will be {lastDay}.
 
 — {yourName}`,
   },
@@ -367,9 +367,9 @@ I am not interested in a last-minute counteroffer now that a budget has miraculo
       'While the 1.5% merit adjustment and virtual kudos badge were deeply moving, inflation had other ideas.',
     body: `Hi {bossName},
 
-After revisiting our recent performance review, I have decided to pursue external compensation alignment effective {lastDay}. {reasonClause}
+After revisiting our recent performance review, I have decided to pursue external compensation alignment. {reasonClause}
 
-I truly hope the budget unlocks next cycle for whoever inherits my desk. Wishing leadership record margins and continued fiscal restraint!
+I truly hope the budget unlocks next cycle for whoever inherits my desk. Wishing leadership record margins and continued fiscal restraint! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -382,9 +382,9 @@ Warmly,
       'You told me there was no budget for a raise right before announcing record revenue on the all-hands.',
     body: `{bossName},
 
-I tried paying for groceries with "visibility to leadership" and the cashier called security, so my last day is {lastDay}. {reasonClause}
+I tried paying for groceries with "visibility to leadership" and the cashier called security, so I am officially resigning. {reasonClause}
 
-Good luck replacing me for thirty percent more than the raise I asked for six months ago.
+Good luck replacing me for thirty percent more than the raise I asked for six months ago. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -400,9 +400,9 @@ Good luck replacing me for thirty percent more than the raise I asked for six mo
       'I am stepping into a role with a clearly defined mandate and sustainable workload.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, effective {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-Because my responsibilities currently span several workstreams, I will start creating separate handoff guides immediately so the team can distribute them smoothly.
+Because my responsibilities currently span several workstreams, I will start creating separate handoff guides immediately so the team can distribute them smoothly. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -414,9 +414,9 @@ Best regards,
     defaultReason: 'I was hired for one job and am currently doing three for the same paycheck.',
     body: `{bossName},
 
-Please accept my resignation from my original role and the two unbackfilled positions quietly absorbed into it. My last day is {lastDay}. {reasonClause}
+Please accept my resignation from my original role and the two unbackfilled positions quietly absorbed into it. {reasonClause}
 
-I will leave handoff docs for each department I have been unofficially running.
+I will leave handoff docs for each department I have been unofficially running. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -428,9 +428,9 @@ I will leave handoff docs for each department I have been unofficially running.
       'Every "stretch assignment" somehow became permanent while the headcount requisition stayed mysteriously paused.',
     body: `Hi {bossName},
 
-In the spirit of radical prioritization, I am deprecating my role—and the two adjacent jobs bundled into it—effective {lastDay}. {reasonClause}
+In the spirit of radical prioritization, I am deprecating my role—and the two adjacent jobs bundled into it. {reasonClause}
 
-I have organized my hats neatly by department so leadership can easily assign them to the next lucky "self-starter." Best of luck!
+I have organized my hats neatly by department so leadership can easily assign them to the next lucky "self-starter." Best of luck! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -443,9 +443,9 @@ Warmly,
       'I am not a Swiss Army knife; I am one tired human being held together by iced coffee.',
     body: `{bossName},
 
-Heads up: you are losing your lead, your coordinator, and your emergency IT desk on {lastDay}, because all three of us share my badge. {reasonClause}
+Heads up: you are losing your lead, your coordinator, and your emergency IT desk all at once, because all three of us share my badge. {reasonClause}
 
-Do not ask me to train my replacement unless you plan to hire an entire platoon.
+Do not ask me to train my replacement unless you plan to hire an entire platoon. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -461,9 +461,9 @@ Do not ask me to train my replacement unless you plan to hire an entire platoon.
       'I have accepted a remote position that better fits how I do my most productive work.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, with my last day being {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-Thank you for the support during my time here. I will complete my transition plan and ship back my company hardware promptly after my final day.
+Thank you for the support during my time here. I will complete my transition plan and ship back my company hardware promptly after my departure. My last day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -476,9 +476,9 @@ Best regards,
       'Commuting an hour each way just to take Zoom calls with headphones on makes no sense.',
     body: `{bossName},
 
-I am resigning from my role. My final day is {lastDay}. {reasonClause}
+I am resigning from my role. {reasonClause}
 
-Please mail a prepaid box for my laptop and badge—no need for me to badge into headquarters one last time for the metrics dashboard.
+Please mail a prepaid box for my laptop and badge—no need for me to badge into headquarters one last time for the metrics dashboard. My final day is {lastDay}.
 
 — {yourName}`,
   },
@@ -490,9 +490,9 @@ Please mail a prepaid box for my laptop and badge—no need for me to badge into
       'Driving 55 minutes through traffic to join a Google Meet with remote teammates has been truly eye-opening.',
     body: `Hi {bossName},
 
-To maximize collaboration and protect the precious energy of our open-plan floor, I am returning to full-time home office elsewhere effective {lastDay}. {reasonClause}
+To maximize collaboration and protect the precious energy of our open-plan floor, I am returning to full-time home office elsewhere. {reasonClause}
 
-I hope the fluorescent lighting and badge-swipe spreadsheets spark endless innovation for the team!
+I hope the fluorescent lighting and badge-swipe spreadsheets spark endless innovation for the team! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -505,9 +505,9 @@ Warmly,
       'I refuse to sit in ninety minutes of traffic just to justify a commercial real estate lease I did not sign.',
     body: `{bossName},
 
-Bad news for the badge-tracking dashboard: my final day is {lastDay}. {reasonClause}
+Bad news for the badge-tracking dashboard: I am resigning. {reasonClause}
 
-I am trading lukewarm office coffee, loud desk neighbors, and pants with zippers for a company that measures output instead of chair warmth. Enjoy the hallway synergy.
+I am trading lukewarm office coffee, loud desk neighbors, and pants with zippers for a company that measures output instead of chair warmth. Enjoy the hallway synergy. My final day is {lastDay}.
 
 — {yourName}`,
   },
@@ -523,9 +523,9 @@ I am trading lukewarm office coffee, loud desk neighbors, and pants with zippers
       'Following the recent organizational changes, I have decided to pursue a more stable long-term direction.',
     body: `Hi {bossName},
 
-Please accept this email as formal notice of my resignation, effective {lastDay}. {reasonClause}
+Please accept this email as formal notice of my resignation. {reasonClause}
 
-I wish you and the reshaped team the best moving forward, and I will focus on documenting my active work clearly over the next two weeks.
+I wish you and the reshaped team the best moving forward, and I will focus on documenting my active work clearly over the next two weeks. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
@@ -538,9 +538,9 @@ Best regards,
       'Three org charts in nine months is my limit for "doing more with less."',
     body: `{bossName},
 
-I am resigning from my position. My last day will be {lastDay}. {reasonClause}
+I am resigning from my position. {reasonClause}
 
-Please route my offboarding paperwork to whichever department currently owns HR this week. I will leave clean transition notes before signing off.
+Please route my offboarding paperwork to whichever department currently owns HR this week. I will leave clean transition notes before signing off. My last day will be {lastDay}.
 
 — {yourName}`,
   },
@@ -552,9 +552,9 @@ Please route my offboarding paperwork to whichever department currently owns HR 
       'After surviving three reorganizations and four team rebrands, I figured I would save leadership a slide deck.',
     body: `Hi {bossName},
 
-In alignment with our bold new vision of "nimble transformation," I am voluntarily right-sizing myself off the org chart effective {lastDay}. {reasonClause}
+In alignment with our bold new vision of "nimble transformation," I am voluntarily right-sizing myself off the org chart. {reasonClause}
 
-Please feel free to fold my projects into the newly formed Center of Excellence. Wishing everyone clarity on who they report to next Tuesday!
+Please feel free to fold my projects into the newly formed Center of Excellence. Wishing everyone clarity on who they report to next Tuesday! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
@@ -567,9 +567,9 @@ Warmly,
       'My org chart changes faster than my weather app and nobody knows who actually owns the product anymore.',
     body: `{bossName},
 
-I am jumping off this carousel before the fourth VP arrives to rename our department again. My last day is {lastDay}. {reasonClause}
+I am jumping off this carousel before the fourth VP arrives to rename our department again. {reasonClause}
 
-Good luck "doing more with less" once there is nobody left to do the more.
+Good luck "doing more with less" once there is nobody left to do the more. My last day is {lastDay}.
 
 — {yourName}`,
   },

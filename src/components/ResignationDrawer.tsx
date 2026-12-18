@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SITE_URL } from '../config';
-import { getCulpritLabel } from '../data/culprits';
+import { CULPRITS, getCulpritLabel } from '../data/culprits';
 import { SPICE_META, type RenderedLetter } from '../data/templates';
 import {
   copyCardBlobToClipboard,
@@ -21,14 +21,13 @@ interface ResignationDrawerProps {
   spice: SpiceLevel;
   onChangeSpice: (level: SpiceLevel) => void;
   culprit: CulpritId | null;
+  onSelectCulprit: (culprit: CulpritId | null) => void;
   bossName: string;
   yourName: string;
   lastDay: string;
-  customReason: string;
   onChangeBossName: (value: string) => void;
   onChangeYourName: (value: string) => void;
   onChangeLastDay: (value: string) => void;
-  onChangeCustomReason: (value: string) => void;
   letter: RenderedLetter;
   wantToQuit24h: number;
   hasSentEmail: boolean;
@@ -44,14 +43,13 @@ export function ResignationDrawer({
   spice,
   onChangeSpice,
   culprit,
+  onSelectCulprit,
   bossName,
   yourName,
   lastDay,
-  customReason,
   onChangeBossName,
   onChangeYourName,
   onChangeLastDay,
-  onChangeCustomReason,
   letter,
   wantToQuit24h,
   hasSentEmail,
@@ -59,7 +57,6 @@ export function ResignationDrawer({
   autoEscalatedAt40 = false,
 }: ResignationDrawerProps) {
   const [copied, setCopied] = useState(false);
-  const [showCustomReason, setShowCustomReason] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [copiedImage, setCopiedImage] = useState(false);
@@ -421,43 +418,47 @@ export function ResignationDrawer({
               </label>
             </div>
 
-            {/* Optional Expandable Custom Reason (max 90 chars) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowCustomReason((prev) => !prev)}
-                className="font-ed-mono text-xs cursor-pointer transition hover:opacity-100 opacity-80"
-                style={{ color: 'var(--cp-muted)' }}
-                aria-expanded={showCustomReason}
-              >
-                {showCustomReason ? '− Hide custom reason' : '+ Add custom reason (optional)'}
-              </button>
+            {/* Reason Option Pills (mirrors main page CulpritConsole) */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between gap-2 font-ed-mono text-xs">
+                <span style={{ color: 'var(--cp-muted)' }}>REASON (OPTIONAL)</span>
+                <span
+                  id="drawer-culprit-readout"
+                  style={{ color: culpritLabel ? 'var(--cp-text)' : 'var(--cp-muted)' }}
+                >
+                  {culpritLabel ?? 'None selected'}
+                </span>
+              </div>
 
-              {showCustomReason && (
-                <div className="mt-1.5 space-y-1">
-                  <div className="flex items-center justify-between font-ed-mono text-xs">
-                    <label htmlFor="field-reason" style={{ color: 'var(--cp-muted)' }}>
-                      CUSTOM REASON (REPLACES DEFAULT LINE)
-                    </label>
-                    <span style={{ color: 'var(--cp-muted)' }}>{customReason.length}/90</span>
-                  </div>
-                  <input
-                    id="field-reason"
-                    type="text"
-                    value={customReason}
-                    maxLength={90}
-                    onChange={(e) => onChangeCustomReason(e.target.value)}
-                    placeholder="Leave blank to use the built-in line..."
-                    className="w-full px-2.5 py-1.5 text-xs border"
-                    style={{
-                      backgroundColor: 'var(--cp-counter-bg)',
-                      borderColor: 'var(--cp-border-strong)',
-                      color: 'var(--cp-text)',
-                      borderRadius: 'var(--cp-radius)',
-                    }}
-                  />
-                </div>
-              )}
+              <div
+                id="drawer-culprit-grid"
+                role="group"
+                aria-label="What pushed you over the edge"
+                className="flex flex-wrap gap-1.5"
+              >
+                {CULPRITS.map((item) => {
+                  const active = culprit === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      tabIndex={drawerOpen ? 0 : -1}
+                      aria-pressed={active}
+                      onClick={() => onSelectCulprit(active ? null : item.id)}
+                      className={`px-3 py-1.5 text-xs rounded-full border cursor-pointer transition ${
+                        active ? 'font-semibold' : 'opacity-80 hover:opacity-100'
+                      }`}
+                      style={{
+                        backgroundColor: active ? 'var(--cp-text)' : 'var(--cp-panel)',
+                        borderColor: active ? 'var(--cp-text)' : 'var(--cp-border-strong)',
+                        color: active ? 'var(--cp-bg)' : 'var(--cp-text)',
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

@@ -211,27 +211,29 @@
   }
 }
 
-/* Button C Responsive Socket & Cap Dimensions */
+/* Desk Stage inline container for stage-proportional button sizing */
+.desk-stage-container {
+  container-type: inline-size;
+}
+
+/* Button C Stage-Proportional Socket, Cap & Housing Dimensions */
 .button-socket-c {
   width: 124px;
   height: 124px;
+  width: clamp(112px, 34cqw, 156px);
+  height: clamp(112px, 34cqw, 156px);
 }
 
 .abort-button-c-size {
   width: 104px;
   height: 104px;
+  width: clamp(94px, 28.5cqw, 132px);
+  height: clamp(94px, 28.5cqw, 132px);
 }
 
-@media (min-width: 640px) {
-  .button-socket-c {
-    width: 156px;
-    height: 156px;
-  }
-
-  .abort-button-c-size {
-    width: 132px;
-    height: 132px;
-  }
+.desk-button-housing-pad {
+  padding: 12px;
+  padding: clamp(10px, 3cqw, 14px);
 }
 
 /* Locked Button C Seated Directly on Desk */
@@ -666,6 +668,21 @@
   animation: office-ping-slide-in 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes repeat-callout-float-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.repeat-callout-enter {
+  animation: repeat-callout-float-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes checkin-modal-pop {
   0% {
     opacity: 0;
@@ -861,6 +878,7 @@
   .coffee-ripple-anim,
   .usb-spark,
   .office-ping-enter,
+  .repeat-callout-enter,
   .checkin-modal-enter,
   .button-shard-fly,
   .socket-eject-flash,

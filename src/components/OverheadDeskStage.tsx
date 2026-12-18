@@ -19,6 +19,8 @@ import {
 } from '../lib/deskPhysics';
 
 import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
+import type { RepeatCalloutInfo } from '../lib/storage';
+import { RepeatCallout } from './RepeatCallout';
 
 interface OverheadDeskStageProps {
   coverOpen: boolean;
@@ -28,6 +30,7 @@ interface OverheadDeskStageProps {
   impactSeq: number;
   buttonBroken?: boolean;
   buttonBurstSeq?: number;
+  repeatCallout?: RepeatCalloutInfo | null;
   onOpenCover: () => void;
   onCloseCover: () => void;
   onPressQuit: () => void;
@@ -57,6 +60,7 @@ export function OverheadDeskStage({
   impactSeq,
   buttonBroken = false,
   buttonBurstSeq = 0,
+  repeatCallout = null,
   onOpenCover,
   onCloseCover,
   onPressQuit,
@@ -135,7 +139,7 @@ export function OverheadDeskStage({
         id="button-desk-stage"
         data-desk-stage={desk.stage}
         data-desk-hits={deskHits}
-        className="relative w-full overflow-hidden rounded-2xl border"
+        className="desk-stage-container relative w-full overflow-hidden rounded-2xl border"
         style={stageShakeVars}
       >
         {/* Locked Scene 1: Next to Keyboard (Overhead Office Desk — Destructible) */}
@@ -1292,7 +1296,7 @@ export function OverheadDeskStage({
             <div ref={shakeRef} id="hw-shake-box" className="flex flex-col items-center">
             <div
               id="desk-button-housing"
-              className={`desk-button-housing cover-perspective relative p-3 sm:p-3.5 rounded-[26px] ${
+              className={`desk-button-housing desk-button-housing-pad cover-perspective relative rounded-[26px] ${
                 coverOpen ? 'is-armed' : ''
               }`}
             >
@@ -1497,15 +1501,19 @@ export function OverheadDeskStage({
           </div>
         </div>
 
-        {/* Floating Desk Status Pill */}
-        <div className="absolute z-20 inset-x-3 bottom-5 flex items-center justify-center pointer-events-none">
-          <div
-            className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-full border font-ed-mono text-xs shadow-md backdrop-blur-sm"
-            style={{
-              backgroundColor: 'var(--desk-pill-bg)',
-              borderColor: desk.isShattered ? 'var(--accent)' : 'var(--rule)',
-            }}
-          >
+      </div>
+
+      {/* Unified Docked Desk Status & Impact Callout Card (below stage: zero button overlap, zero thumb shift) */}
+      <div
+        id="desk-status-bar"
+        className="mt-2.5 px-3 py-2 rounded-xl border font-ed-mono text-xs shadow-sm transition-colors"
+        style={{
+          backgroundColor: 'var(--desk-pill-bg)',
+          borderColor: desk.isShattered ? 'var(--accent)' : 'var(--rule)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2">
+          <div className="flex items-center gap-2 min-w-0">
             <span
               id="arm-led"
               className={`w-2 h-2 rounded-full shrink-0 transition-all ${desk.isShattered ? 'dot-pulse' : ''}`}
@@ -1516,7 +1524,7 @@ export function OverheadDeskStage({
             />
             <span
               id="arm-label"
-              className="font-medium"
+              className="font-medium leading-snug"
               style={{ color: coverOpen || desk.isShattered ? 'var(--accent)' : 'var(--ink2)' }}
             >
               {armStatusText}
@@ -1525,7 +1533,7 @@ export function OverheadDeskStage({
             {localImpacts > 0 && (
               <span
                 id="local-impacts"
-                className="px-1.5 py-0.5 rounded text-xs font-bold"
+                className="px-1.5 py-0.5 rounded text-xs font-bold shrink-0"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
@@ -1534,32 +1542,46 @@ export function OverheadDeskStage({
                 {String(localImpacts).padStart(2, '0')}×
               </span>
             )}
-
-            {desk.isShattered && (
-              <button
-                id="reset-desk-btn"
-                type="button"
-                onClick={onResetDesk}
-                className="underline cursor-pointer opacity-90 hover:opacity-100 pl-1.5 border-l font-semibold"
-                style={{ color: 'var(--stamp)', borderColor: 'var(--rule)' }}
-              >
-                New desk
-              </button>
-            )}
-
-            {coverOpen && (
-              <button
-                id="close-cover-btn"
-                type="button"
-                onClick={onCloseCover}
-                className="underline cursor-pointer opacity-80 hover:opacity-100 pl-1.5 border-l"
-                style={{ color: 'var(--ink3)', borderColor: 'var(--rule)' }}
-              >
-                Re-latch
-              </button>
-            )}
           </div>
+
+          {(desk.isShattered || coverOpen) && (
+            <div className="flex items-center gap-1.5 ml-auto shrink-0">
+              {desk.isShattered && (
+                <button
+                  id="reset-desk-btn"
+                  type="button"
+                  onClick={onResetDesk}
+                  className="px-2.5 py-1 rounded-md border cursor-pointer font-semibold transition hover:opacity-100 active:scale-95"
+                  style={{
+                    color: 'var(--stamp)',
+                    backgroundColor: 'var(--stamp-soft)',
+                    borderColor: 'var(--rule)',
+                  }}
+                >
+                  New desk
+                </button>
+              )}
+
+              {coverOpen && (
+                <button
+                  id="close-cover-btn"
+                  type="button"
+                  onClick={onCloseCover}
+                  className="px-2.5 py-1 rounded-md border cursor-pointer transition opacity-90 hover:opacity-100 active:scale-95"
+                  style={{
+                    color: 'var(--ink2)',
+                    backgroundColor: 'var(--card2)',
+                    borderColor: 'var(--rule)',
+                  }}
+                >
+                  Re-latch
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
+        <RepeatCallout callout={repeatCallout} />
       </div>
     </div>
   );
