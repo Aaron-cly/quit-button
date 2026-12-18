@@ -19,13 +19,47 @@ describe('localStorage repeat-visit escalation & helpers', () => {
 
     // Priority 5: hidden on clean first visit
     expect(getRepeatCallout(state, 0)).toBeNull();
-    expect(getRepeatCallout(state, 3)).toBeNull();
 
-    // Priority 4: 4+ impacts in a single session
+    // Priority 4: 1+ impacts in a single session with escalating tiers
     state = recordLocalPress(state, day1);
-    const callout4 = getRepeatCallout(state, 4);
-    expect(callout4?.tone).toBe('warn');
-    expect(callout4?.message).toContain('4 impacts this session');
+    expect(getRepeatCallout(state, 1)).toEqual({
+      tone: 'warn',
+      message: '1 impact this session.',
+    });
+    expect(getRepeatCallout(state, 4)).toEqual({
+      tone: 'warn',
+      message: '4 impacts this session.',
+    });
+    expect(getRepeatCallout(state, 5)?.message).toBe(
+      '5 impacts this session. Save some of that energy for the exit interview.',
+    );
+    expect(getRepeatCallout(state, 9)?.message).toBe(
+      '9 impacts this session. Save some of that energy for the exit interview.',
+    );
+    expect(getRepeatCallout(state, 10)?.message).toBe(
+      "10 impacts this session. That's one way to clear your desk.",
+    );
+    expect(getRepeatCallout(state, 19)?.message).toBe(
+      "19 impacts this session. That's one way to clear your desk.",
+    );
+    expect(getRepeatCallout(state, 20)?.message).toBe(
+      "20 impacts this session. IT doesn't cover this under normal wear and tear.",
+    );
+    expect(getRepeatCallout(state, 29)?.message).toBe(
+      "29 impacts this session. IT doesn't cover this under normal wear and tear.",
+    );
+    expect(getRepeatCallout(state, 30)?.message).toBe(
+      "30 impacts this session. The desk didn't schedule that 4 PM sync.",
+    );
+    expect(getRepeatCallout(state, 39)?.message).toBe(
+      "39 impacts this session. The desk didn't schedule that 4 PM sync.",
+    );
+    expect(getRepeatCallout(state, 40)?.message).toBe(
+      '40 impacts this session. The desk has officially resigned, too.',
+    );
+    expect(getRepeatCallout(state, 55)?.message).toBe(
+      '55 impacts this session. The desk has officially resigned, too.',
+    );
 
     // Priority 3: 2+ unique days pressed
     state = recordLocalPress(state, new Date(2026, 3, 2));

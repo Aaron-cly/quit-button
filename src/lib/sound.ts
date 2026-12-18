@@ -313,6 +313,37 @@ class SoundEngine {
     this.playTone('triangle', 659.25, 659.25, 0.22, 0.16, 0.15);
   }
 
+  /** 40x Phase 1: Red button cap shatters apart + coiled spring pops + envelope launches */
+  playButtonBreakAndLaunch(): void {
+    this.vibrate([45, 22, 35]);
+    // Crisp acrylic dome fracture snap
+    this.playNoiseBurst('bandpass', 2400, 620, 2.4, 0.11, 0.26, 0);
+    this.playNoiseBurst('highpass', 3200, 5400, 1.3, 0.065, 0.14, 0.025);
+    // Recessed brass spring pop / rebound
+    this.playTone('triangle', 190, 560, 0.095, 0.16, 0.03);
+    this.playTone('sine', 520, 340, 0.085, 0.09, 0.11);
+    // Paper envelope upward whoosh out of socket
+    this.playNoiseBurst('bandpass', 380, 1950, 1.5, 0.24, 0.15, 0.12);
+  }
+
+  /** 40x Phase 2: Vermilion wax seal cracks open + triangular flap swings back */
+  playEnvelopeOpen(): void {
+    this.vibrate(14);
+    // Crisp wax seal snap
+    this.playNoiseBurst('bandpass', 2200, 950, 3.0, 0.045, 0.14, 0);
+    this.playTone('sine', 1120, 640, 0.04, 0.08, 0.01);
+    // Soft stationery flap crease
+    this.playNoiseBurst('bandpass', 920, 1680, 1.6, 0.12, 0.1, 0.055);
+  }
+
+  /** 40x Phase 3: Resignation letter glides out of pocket + decisive Level 4 reveal chord */
+  playLetterEmerge(): void {
+    // Crisp paper slide rustle
+    this.playNoiseBurst('bandpass', 1150, 2600, 1.3, 0.18, 0.11, 0);
+    // Layered signature upward synth cue
+    this.playAutoDraftReveal();
+  }
+
   /** Wellness Check-In Modal (60x milestone): dry deadpan two-tone alert chime */
   playCheckInChime(): void {
     this.vibrate([30, 45, 30]);

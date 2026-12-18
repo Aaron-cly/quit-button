@@ -18,12 +18,16 @@ import {
   getSoilCrumbOffset,
 } from '../lib/deskPhysics';
 
+import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
+
 interface OverheadDeskStageProps {
   coverOpen: boolean;
   fired: boolean;
   localImpacts: number;
   deskHits: number;
   impactSeq: number;
+  buttonBroken?: boolean;
+  buttonBurstSeq?: number;
   onOpenCover: () => void;
   onCloseCover: () => void;
   onPressQuit: () => void;
@@ -51,6 +55,8 @@ export function OverheadDeskStage({
   localImpacts,
   deskHits,
   impactSeq,
+  buttonBroken = false,
+  buttonBurstSeq = 0,
   onOpenCover,
   onCloseCover,
   onPressQuit,
@@ -93,7 +99,9 @@ export function OverheadDeskStage({
   }, [impactSeq]);
 
   const armStatusText = coverOpen
-    ? desk.statusLabel ?? (fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT')
+    ? buttonBroken
+      ? 'SWITCH EXPOSED · KEEP GOING'
+      : (desk.statusLabel ?? (fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT'))
     : desk.isShattered
       ? 'DESK SHATTERED · LIFT GUARD'
       : 'SAFE · LIFT GUARD';
@@ -1301,22 +1309,142 @@ export function OverheadDeskStage({
                   id="quit-btn"
                   type="button"
                   onClick={coverOpen ? onPressQuit : onOpenCover}
-                  className={`abort-button-c abort-button-c-size flex flex-col items-center justify-center text-white cursor-pointer border-2 border-red-950/75 ${
-                    coverOpen ? 'is-armed' : ''
-                  }`}
+                  className={`${
+                    buttonBroken
+                      ? 'abort-button-broken'
+                      : `abort-button-c border-2 border-red-950/75 ${coverOpen ? 'is-armed' : ''}`
+                  } abort-button-c-size relative flex flex-col items-center justify-center text-white cursor-pointer`}
                   aria-label={
                     coverOpen
-                      ? 'Slam the quit button to send an anonymous signal and draft a resignation letter'
+                      ? buttonBroken
+                        ? 'Slam the exposed quit switch plunger to keep going'
+                        : 'Slam the quit button to send an anonymous signal and draft a resignation letter'
                       : 'Safety guard is closed — activate to lift guard'
                   }
                 >
-                  <span className="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] drop-shadow">
-                    QUIT
-                  </span>
-                  <span className="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">
-                    EJECT
-                  </span>
+                  {buttonBroken ? (
+                    <>
+                      {/* Broken cavity: jagged snapped red cap remnants + coiled ejector spring */}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 120 120"
+                        className="pointer-events-none absolute inset-0 w-full h-full"
+                        fill="none"
+                      >
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="54"
+                          stroke="rgba(255, 59, 31, 0.32)"
+                          strokeWidth="1.5"
+                          strokeDasharray="6 4"
+                        />
+                        {/* Snapped jagged acrylic rim shards still clinging to bezel */}
+                        <path
+                          d="M12 36 L22 44 L17 55 L8 50 A54 54 0 0 1 12 36 Z"
+                          fill="#b91c0c"
+                          opacity="0.88"
+                        />
+                        <path
+                          d="M84 12 L79 23 L93 29 L102 22 A54 54 0 0 0 84 12 Z"
+                          fill="#d92b14"
+                          opacity="0.85"
+                        />
+                        <path
+                          d="M107 78 L94 74 L89 88 L98 96 A54 54 0 0 0 107 78 Z"
+                          fill="#9f1609"
+                          opacity="0.9"
+                        />
+                        <path
+                          d="M28 104 L36 92 L48 97 L46 109 A54 54 0 0 1 28 104 Z"
+                          fill="#c8230c"
+                          opacity="0.82"
+                        />
+                        {/* Exposed metallic ejector spring coils */}
+                        <ellipse
+                          cx="60"
+                          cy="64"
+                          rx="34"
+                          ry="30"
+                          stroke="#8a7248"
+                          strokeWidth="2.4"
+                          opacity="0.58"
+                        />
+                        <ellipse
+                          cx="60"
+                          cy="60"
+                          rx="29"
+                          ry="25"
+                          stroke="#c8a768"
+                          strokeWidth="2.2"
+                          opacity="0.72"
+                        />
+                        <ellipse
+                          cx="60"
+                          cy="57"
+                          rx="23"
+                          ry="20"
+                          stroke="#e6ca8a"
+                          strokeWidth="1.8"
+                          opacity="0.78"
+                        />
+                      </svg>
+                      {/* Exposed inner emergency plunger switch */}
+                      <span className="button-inner-plunger relative z-10 flex flex-col items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full">
+                        <span className="font-ed-mono text-xs sm:text-sm font-black tracking-[0.12em] drop-shadow">
+                          QUIT
+                        </span>
+                        <span className="font-ed-mono text-[9px] tracking-widest opacity-85">
+                          RAW
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] drop-shadow">
+                        QUIT
+                      </span>
+                      <span className="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">
+                        EJECT
+                      </span>
+                    </>
+                  )}
                 </button>
+
+                {/* 40x Cap Break-Apart Flying Shards + Ejection Flash */}
+                {buttonBurstSeq > 0 && (
+                  <div
+                    key={`btn-burst-${buttonBurstSeq}`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-visible"
+                  >
+                    <div className="socket-eject-flash absolute w-28 h-28 sm:w-36 sm:h-36 rounded-full" />
+                    {BUTTON_CAP_SHARDS.map((shard) => {
+                      const shardStyle = {
+                        clipPath: shard.clipPath,
+                        '--shard-dx': `${shard.dx}px`,
+                        '--shard-dy': `${shard.dy}px`,
+                        '--shard-rot': `${shard.rotate}deg`,
+                        '--shard-delay': `${shard.delayMs}ms`,
+                      } as CSSProperties;
+
+                      return (
+                        <div
+                          key={shard.id}
+                          className="button-shard-fly abort-button-c abort-button-c-size absolute flex flex-col items-center justify-center text-white border-2 border-red-950/80"
+                          style={shardStyle}
+                        >
+                          <span className="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] drop-shadow">
+                            QUIT
+                          </span>
+                          <span className="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">
+                            EJECT
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Metallic Hinge Bar */}
                 <div

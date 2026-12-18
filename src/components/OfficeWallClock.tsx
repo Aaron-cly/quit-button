@@ -6,7 +6,7 @@ export function OfficeWallClock() {
       className="shrink-0 pointer-events-none flex flex-col items-center"
       title="4:47 PM"
     >
-      <svg viewBox="0 0 96 96" className="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-md" fill="none">
+      <svg viewBox="0 0 96 96" className="w-16 h-16 sm:w-20 sm:h-20 drop-shadow-md" fill="none">
         <circle cx="50" cy="51" r="35" fill="rgba(0,0,0,0.18)" />
         <circle
           cx="48"

@@ -149,12 +149,27 @@ export interface RepeatCalloutInfo {
   message: string;
 }
 
+const SESSION_IMPACT_TIERS: ReadonlyArray<{ min: number; suffix: string }> = [
+  { min: 40, suffix: 'The desk has officially resigned, too.' },
+  { min: 30, suffix: "The desk didn't schedule that 4 PM sync." },
+  { min: 20, suffix: "IT doesn't cover this under normal wear and tear." },
+  { min: 10, suffix: "That's one way to clear your desk." },
+  { min: 5, suffix: 'Save some of that energy for the exit interview.' },
+];
+
+export function getSessionImpactMessage(sessionImpacts: number): string {
+  const unit = sessionImpacts === 1 ? 'impact' : 'impacts';
+  const prefix = `${sessionImpacts} ${unit} this session.`;
+  const tier = SESSION_IMPACT_TIERS.find((t) => sessionImpacts >= t.min);
+  return tier ? `${prefix} ${tier.suffix}` : prefix;
+}
+
 /**
  * Escalating Repeat-Visit Callout Priority (Spec 01 §6):
  * 1. hasSentEmail === true
  * 2. pressDays.length >= 5
  * 3. pressDays.length >= 2
- * 4. sessionImpacts >= 4
+ * 4. sessionImpacts >= 1 (tiered copy at 1–4, 5, 10, 20, 30, 40+)
  * 5. Default: hidden (null)
  */
 export function getRepeatCallout(
@@ -184,10 +199,10 @@ export function getRepeatCallout(
     };
   }
 
-  if (sessionImpacts >= 4) {
+  if (sessionImpacts >= 1) {
     return {
       tone: 'warn',
-      message: `${sessionImpacts} impacts this session. Your keyboard didn't schedule that meeting.`,
+      message: getSessionImpactMessage(sessionImpacts),
     };
   }
 

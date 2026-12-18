@@ -304,39 +304,17 @@ export async function exportShareCardBlob(canvas: HTMLCanvasElement): Promise<Bl
   });
 }
 
-export async function shareOrDownloadCard(
-  canvas: HTMLCanvasElement,
-  spice: SpiceLevel,
-  preferNativeShare = true,
-): Promise<'shared' | 'downloaded' | 'failed'> {
-  const blob = await exportShareCardBlob(canvas);
-  if (!blob) return 'failed';
+export async function renderShareCardBlob(data: ShareCardData): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  await renderShareCardToCanvas(canvas, data);
+  return exportShareCardBlob(canvas);
+}
 
-  const filename = `the-quit-button-level-${spice}.png`;
+export type CardShareOutcome = 'shared' | 'cancelled' | 'copied' | 'downloaded' | 'failed';
+export type CardCopyOutcome = 'copied' | 'unsupported' | 'failed';
 
-  if (preferNativeShare && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
-    const file = new File([blob], filename, { type: 'image/png' });
-    const nav = navigator as Navigator & {
-      canShare?: (data: ShareData) => boolean;
-    };
-    if (typeof nav.share === 'function' && typeof nav.canShare === 'function') {
-      try {
-        if (nav.canShare({ files: [file] })) {
-          await nav.share({
-            files: [file],
-            title: 'The Quit Button',
-            text: `Ejection Notice · ${SITE_URL}`,
-          });
-          return 'shared';
-        }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return 'shared';
-        }
-      }
-    }
-  }
-
+export function downloadCardBlob(blob: Blob, filename: string): 'downloaded' {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -346,6 +324,100 @@ export async function shareOrDownloadCard(
   document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return 'downloaded';
+}
+
+export function copyCardBlobToClipboard(blob: Blob): Promise<CardCopyOutcome> {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.clipboard?.write !== 'function' ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    return Promise.resolve('unsupported');
+  }
+
+  try {
+    // Call clipboard.write synchronously (before any await) to preserve iOS Safari user gesture
+    const item = new ClipboardItem({ 'image/png': blob });
+    return navigator.clipboard
+      .write([item])
+      .then(() => 'copied' as const)
+      .catch(() => 'failed' as const);
+  } catch {
+    return Promise.resolve('failed');
+  }
+}
+
+export async function shareCardBlob(
+  blob: Blob,
+  options: { filename: string; title: string; text: string },
+): Promise<CardShareOutcome> {
+  if (typeof navigator !== 'undefined' && typeof File !== 'undefined') {
+    const file = new File([blob], options.filename, { type: 'image/png' });
+    const nav = navigator as Navigator & {
+      canShare?: (data: ShareData) => boolean;
+    };
+
+    if (typeof nav.share === 'function' && typeof nav.canShare === 'function') {
+      const fullPayload: ShareData = {
+        files: [file],
+        title: options.title,
+        text: options.text,
+      };
+      const fileOnlyPayload: ShareData = { files: [file] };
+
+      const payload = nav.canShare(fullPayload)
+        ? fullPayload
+        : nav.canShare(fileOnlyPayload)
+          ? fileOnlyPayload
+          : null;
+
+      if (payload) {
+        try {
+          await nav.share(payload);
+          return 'shared';
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return 'cancelled';
+          }
+          // Some mobile targets reject files + text; retry with files only if applicable
+          if (payload === fullPayload && nav.canShare(fileOnlyPayload)) {
+            try {
+              await nav.share(fileOnlyPayload);
+              return 'shared';
+            } catch (retryErr) {
+              if (retryErr instanceof DOMException && retryErr.name === 'AbortError') {
+                return 'cancelled';
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback when Web Share with files isn't supported: copy to clipboard if available, else download
+  const copyResult = await copyCardBlobToClipboard(blob);
+  if (copyResult === 'copied') return 'copied';
+
+  return downloadCardBlob(blob, options.filename);
+}
+
+export async function shareOrDownloadCard(
+  canvas: HTMLCanvasElement,
+  spice: SpiceLevel,
+  preferNativeShare = true,
+): Promise<CardShareOutcome> {
+  const blob = await exportShareCardBlob(canvas);
+  if (!blob) return 'failed';
+
+  const filename = `the-quit-button-level-${spice}.png`;
+  if (!preferNativeShare) return downloadCardBlob(blob, filename);
+
+  return shareCardBlob(blob, {
+    filename,
+    title: 'The Quit Button',
+    text: `Ejection Notice · ${SITE_URL}`,
+  });
 }
 
 export interface FriendCheckInCardData {
@@ -534,46 +606,29 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.fillText(SITE_URL, CARD_W - 64, 1266);
 }
 
+export async function renderFriendCheckInCardBlob(
+  data: FriendCheckInCardData,
+): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  await renderFriendCheckInCardToCanvas(canvas, data);
+  return exportShareCardBlob(canvas);
+}
+
 export async function shareOrDownloadFriendCard(
   canvas: HTMLCanvasElement,
   data: FriendCheckInCardData,
   preferNativeShare = true,
-): Promise<'shared' | 'downloaded' | 'failed'> {
+): Promise<CardShareOutcome> {
   const blob = await exportShareCardBlob(canvas);
   if (!blob) return 'failed';
 
   const filename = `the-quit-button-sos-${data.sessionImpacts}x.png`;
+  if (!preferNativeShare) return downloadCardBlob(blob, filename);
 
-  if (preferNativeShare && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
-    const file = new File([blob], filename, { type: 'image/png' });
-    const nav = navigator as Navigator & {
-      canShare?: (shareData: ShareData) => boolean;
-    };
-    if (typeof nav.share === 'function' && typeof nav.canShare === 'function') {
-      try {
-        if (nav.canShare({ files: [file] })) {
-          await nav.share({
-            files: [file],
-            title: 'Bro, check on me — The Quit Button',
-            text: data.shareText,
-          });
-          return 'shared';
-        }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          return 'shared';
-        }
-      }
-    }
-  }
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return 'downloaded';
+  return shareCardBlob(blob, {
+    filename,
+    title: 'Bro, check on me — The Quit Button',
+    text: data.shareText,
+  });
 }

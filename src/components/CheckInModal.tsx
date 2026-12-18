@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CheckInReport } from '../lib/officeIntervention';
 import {
-  renderFriendCheckInCardToCanvas,
-  shareOrDownloadFriendCard,
-  type FriendCheckInCardData,
+  copyCardBlobToClipboard,
+  downloadCardBlob,
+  renderFriendCheckInCardBlob,
+  shareCardBlob,
 } from '../lib/shareCard';
 import { soundEngine } from '../lib/sound';
 
@@ -24,33 +25,38 @@ export function CheckInModal({
   onOpenUnhingedDraft,
   onResetDesk,
 }: CheckInModalProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copyImgTimerRef = useRef<number | null>(null);
 
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const cardData: FriendCheckInCardData = {
-    sessionImpacts: report.sessionImpacts,
-    desksDestroyed: report.desksDestroyed,
-    slamsPerSec: report.slamsPerSec,
-    culpritLabel: report.culpritLabel,
-    cardHeadline: report.cardHeadline,
-    cardFooterNote: report.cardFooterNote,
-    shareText: report.shareText,
-  };
+  const [copiedImage, setCopiedImage] = useState(false);
+  const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
       if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    if (!open || !canvasRef.current) return;
-    void renderFriendCheckInCardToCanvas(canvasRef.current, {
+    return () => {
+      if (cardPreviewUrl) URL.revokeObjectURL(cardPreviewUrl);
+    };
+  }, [cardPreviewUrl]);
+
+  useEffect(() => {
+    if (!open) {
+      setCardBlob(null);
+      setCardPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void renderFriendCheckInCardBlob({
       sessionImpacts: report.sessionImpacts,
       desksDestroyed: report.desksDestroyed,
       slamsPerSec: report.slamsPerSec,
@@ -58,7 +64,15 @@ export function CheckInModal({
       cardHeadline: report.cardHeadline,
       cardFooterNote: report.cardFooterNote,
       shareText: report.shareText,
+    }).then((blob) => {
+      if (cancelled || !blob) return;
+      setCardBlob(blob);
+      setCardPreviewUrl(URL.createObjectURL(blob));
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     open,
     report.sessionImpacts,
@@ -89,21 +103,46 @@ export function CheckInModal({
     feedbackTimerRef.current = window.setTimeout(() => setShareFeedback(null), 2600);
   };
 
-  const handleShareCard = async (preferNativeShare: boolean) => {
-    if (!canvasRef.current) return;
+  const cardFilename = `the-quit-button-sos-${report.sessionImpacts}x.png`;
+
+  const handleShareCard = async () => {
+    if (!cardBlob) return;
     soundEngine.playCopyClick();
-    const outcome = await shareOrDownloadFriendCard(
-      canvasRef.current,
-      cardData,
-      preferNativeShare,
-    );
+    const outcome = await shareCardBlob(cardBlob, {
+      filename: cardFilename,
+      title: 'Bro, check on me — The Quit Button',
+      text: report.shareText,
+    });
     if (outcome === 'shared') {
-      setTemporaryFeedback('Ready to send to a friend ✓');
+      setTemporaryFeedback('Shared ✓');
+    } else if (outcome === 'copied') {
+      setTemporaryFeedback('Copied image — paste it in the group chat ✓');
     } else if (outcome === 'downloaded') {
       setTemporaryFeedback('Saved PNG — drop it in the group chat ✓');
-    } else {
-      setTemporaryFeedback('Could not export card — try Copy Text');
+    } else if (outcome === 'failed') {
+      setTemporaryFeedback('Long-press the image to copy or share');
     }
+  };
+
+  const handleCopyImage = async () => {
+    if (!cardBlob) return;
+    soundEngine.playCopyClick();
+    const outcome = await copyCardBlobToClipboard(cardBlob);
+    if (outcome === 'copied') {
+      setCopiedImage(true);
+      if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
+      copyImgTimerRef.current = window.setTimeout(() => setCopiedImage(false), 2000);
+      setTemporaryFeedback('Copied image — paste it in the group chat ✓');
+    } else {
+      setTemporaryFeedback('Long-press the image above to copy or share');
+    }
+  };
+
+  const handleDownloadCard = () => {
+    if (!cardBlob) return;
+    soundEngine.playCopyClick();
+    downloadCardBlob(cardBlob, cardFilename);
+    setTemporaryFeedback('Saved PNG — drop it in the group chat ✓');
   };
 
   const handleCopyText = async () => {
@@ -193,8 +232,8 @@ export function CheckInModal({
           {report.subcopy}
         </p>
 
-        {/* Live 4:5 Friend Share Card Canvas Preview */}
-        <div className="mt-4 flex justify-center">
+        {/* Live 4:5 Friend Share Card Preview */}
+        <div className="mt-4 flex flex-col items-center gap-1.5">
           <div
             className="w-full max-w-[260px] sm:max-w-[280px] aspect-[4/5] rounded-xl overflow-hidden border"
             style={{
@@ -203,33 +242,67 @@ export function CheckInModal({
               boxShadow: '0 14px 32px -12px rgba(0, 0, 0, 0.65)',
             }}
           >
-            <canvas
-              ref={canvasRef}
-              id="friend-checkin-canvas"
-              className="w-full h-full block"
-              aria-label={`Shareable check-in card: ${report.cardHeadline}`}
-            />
+            {cardPreviewUrl && (
+              <img
+                id="friend-checkin-canvas"
+                src={cardPreviewUrl}
+                alt={`Shareable check-in card: ${report.cardHeadline}`}
+                className="w-full h-full block object-contain"
+              />
+            )}
           </div>
+          <p className="font-ed-mono text-[10px] m-0" style={{ color: 'var(--ink3)' }}>
+            Tip: long-press image on phone to Copy, Share, or Save
+          </p>
         </div>
 
-        {/* Share / Save / Copy Actions */}
+        {/* Share / Copy / Save Actions */}
         <div className="mt-4 space-y-2">
           <button
             id="share-friend-card-btn"
             type="button"
-            onClick={() => void handleShareCard(true)}
-            className="w-full font-ed-mono text-xs font-bold tracking-wider uppercase py-2.5 px-4 rounded-xl text-white cursor-pointer transition hover:brightness-110"
+            disabled={!cardBlob}
+            onClick={() => void handleShareCard()}
+            className="w-full font-ed-mono text-xs font-bold tracking-wider uppercase py-2.5 px-4 rounded-xl text-white cursor-pointer transition hover:brightness-110 disabled:opacity-50"
             style={{ backgroundColor: 'var(--accent)' }}
           >
             SHARE CARD WITH A FRIEND →
           </button>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              id="copy-friend-image-btn"
+              type="button"
+              disabled={!cardBlob}
+              onClick={() => void handleCopyImage()}
+              className="font-ed-mono text-[11px] font-semibold py-2 px-2 rounded-xl border cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--card2)',
+                borderColor: copiedImage ? 'var(--good)' : 'var(--rule)',
+                color: copiedImage ? 'var(--good)' : 'var(--ink)',
+              }}
+            >
+              {copiedImage ? 'COPIED ✓' : 'COPY IMG'}
+            </button>
+            <button
+              id="copy-friend-text-btn"
+              type="button"
+              onClick={() => void handleCopyText()}
+              className="font-ed-mono text-[11px] font-semibold py-2 px-2 rounded-xl border cursor-pointer transition hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--card2)',
+                borderColor: copied ? 'var(--good)' : 'var(--rule)',
+                color: copied ? 'var(--good)' : 'var(--ink)',
+              }}
+            >
+              {copied ? 'COPIED ✓' : 'COPY TEXT'}
+            </button>
             <button
               id="download-friend-card-btn"
               type="button"
-              onClick={() => void handleShareCard(false)}
-              className="font-ed-mono text-xs font-semibold py-2 px-3 rounded-xl border cursor-pointer transition hover:opacity-90"
+              disabled={!cardBlob}
+              onClick={handleDownloadCard}
+              className="font-ed-mono text-[11px] font-semibold py-2 px-2 rounded-xl border cursor-pointer transition hover:opacity-90 disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--card2)',
                 borderColor: 'var(--rule)',
@@ -237,19 +310,6 @@ export function CheckInModal({
               }}
             >
               SAVE PNG
-            </button>
-            <button
-              id="copy-friend-text-btn"
-              type="button"
-              onClick={() => void handleCopyText()}
-              className="font-ed-mono text-xs font-semibold py-2 px-3 rounded-xl border cursor-pointer transition hover:opacity-90"
-              style={{
-                backgroundColor: 'var(--card2)',
-                borderColor: 'var(--rule)',
-                color: copied ? 'var(--good)' : 'var(--ink)',
-              }}
-            >
-              {copied ? 'COPIED ✓' : 'COPY TEXT'}
             </button>
           </div>
 

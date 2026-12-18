@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckInModal } from './components/CheckInModal';
 import { CulpritConsole } from './components/CulpritConsole';
 import { EditorialTelemetry } from './components/EditorialTelemetry';
+import { EnvelopeRevealOverlay } from './components/EnvelopeRevealOverlay';
 import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
@@ -13,6 +14,7 @@ import { getCulpritLabel } from './data/culprits';
 import { renderLetter } from './data/templates';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
 import { SHATTER_HITS } from './lib/deskPhysics';
+import type { EnvelopeOrigin } from './lib/envelopeSequence';
 import {
   AUTO_DRAFT_HITS,
   CHECK_IN_MODAL_HITS,
@@ -62,9 +64,13 @@ export function App() {
   const [desksDestroyed, setDesksDestroyed] = useState(0);
   const [impactSeq, setImpactSeq] = useState(0);
 
-  // Hidden high-click escalation state (20x ping, 40x Level 4 auto-draft, 60x check-in card)
+  // Hidden high-click escalation state (20x ping, 40x button break + envelope reveal, 60x check-in card)
   const [activePings, setActivePings] = useState<OfficePing[]>([]);
   const [autoEscalatedAt40, setAutoEscalatedAt40] = useState(false);
+  const [buttonBroken, setButtonBroken] = useState(false);
+  const [buttonBurstSeq, setButtonBurstSeq] = useState(0);
+  const [envelopeRevealOpen, setEnvelopeRevealOpen] = useState(false);
+  const [envelopeOrigin, setEnvelopeOrigin] = useState<EnvelopeOrigin | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInElapsedMs, setCheckInElapsedMs] = useState(1000);
 
@@ -260,20 +266,44 @@ export function App() {
       pingTimersRef.current.set(triggeredPing.id, timeoutId);
     }
 
-    // 40x milestone: Auto-open Resignation Drawer straight at Level 4 (Unhinged)
+    // 40x milestone: Break the QUIT button open, eject sealed envelope, open Level 4 letter -> Drawer
     if (nextSessionImpacts === AUTO_DRAFT_HITS && !autoDraftTriggeredRef.current) {
       autoDraftTriggeredRef.current = true;
       clearAllPings();
       setSpice(4);
       setAutoEscalatedAt40(true);
-      soundEngine.playAutoDraftReveal();
-      if (milestoneTimerRef.current !== null) {
-        window.clearTimeout(milestoneTimerRef.current);
+      setButtonBroken(true);
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReducedMotion) {
+        soundEngine.playAutoDraftReveal();
+        if (milestoneTimerRef.current !== null) {
+          window.clearTimeout(milestoneTimerRef.current);
+        }
+        milestoneTimerRef.current = window.setTimeout(() => {
+          milestoneTimerRef.current = null;
+          setDrawerOpen(true);
+        }, 220);
+      } else {
+        const socketEl =
+          document.getElementById('button-socket') ?? document.getElementById('quit-btn');
+        if (socketEl) {
+          const rect = socketEl.getBoundingClientRect();
+          setEnvelopeOrigin({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          });
+        } else {
+          setEnvelopeOrigin(null);
+        }
+        setButtonBurstSeq((seq) => seq + 1);
+        soundEngine.playButtonBreakAndLaunch();
+        setEnvelopeRevealOpen(true);
       }
-      milestoneTimerRef.current = window.setTimeout(() => {
-        milestoneTimerRef.current = null;
-        setDrawerOpen(true);
-      }, 220);
     }
 
     // 60x milestone: Open "Bro, you should talk to someone." + Friend Share Card modal
@@ -302,7 +332,22 @@ export function App() {
     deskHitsRef.current = 0;
     setDeskHits(0);
     setImpactSeq(0);
+    setButtonBroken(false);
+    setButtonBurstSeq(0);
     soundEngine.playDeskReset();
+  }, []);
+
+  const handleEnvelopeHandoffStart = useCallback(() => {
+    setDrawerOpen(true);
+  }, []);
+
+  const handleEnvelopeComplete = useCallback(() => {
+    setEnvelopeRevealOpen(false);
+  }, []);
+
+  const handleEnvelopeSkip = useCallback(() => {
+    setDrawerOpen(true);
+    setEnvelopeRevealOpen(false);
   }, []);
 
   const handleOpenUnhingedFromCheckIn = useCallback(() => {
@@ -406,7 +451,7 @@ export function App() {
                 >
                   Right now, thousands of people are sitting in a meeting that could have been an
                   email. Lift the guard, press the button, and get a resignation draft ready before
-                  Friday&apos;s emotional amnesia kicks in.
+                  your next weekly 1-on-1.
                 </p>
 
                 <RepeatCallout callout={repeatCallout} />
@@ -419,6 +464,8 @@ export function App() {
                 localImpacts={sessionImpacts}
                 deskHits={deskHits}
                 impactSeq={impactSeq}
+                buttonBroken={buttonBroken}
+                buttonBurstSeq={buttonBurstSeq}
                 onOpenCover={handleOpenCover}
                 onCloseCover={handleCloseCover}
                 onPressQuit={handlePressQuit}
@@ -487,6 +534,17 @@ export function App() {
 
       {/* Hidden 20x Fake Office Calendar Ping */}
       <OfficePingStack pings={activePings} onDismiss={handleDismissPing} />
+
+      {/* Hidden 40x Envelope Fly-Out & 3D Opening Letter Choreography */}
+      <EnvelopeRevealOverlay
+        open={envelopeRevealOpen}
+        origin={envelopeOrigin}
+        letter={letter}
+        culpritLabel={getCulpritLabel(culprit)}
+        onHandoffStart={handleEnvelopeHandoffStart}
+        onComplete={handleEnvelopeComplete}
+        onSkip={handleEnvelopeSkip}
+      />
 
       {/* Hidden 60x "Bro, you should talk to someone." + Friend Share Card Modal */}
       <CheckInModal

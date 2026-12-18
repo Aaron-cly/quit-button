@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { SITE_URL } from '../config';
 import { getCulpritLabel } from '../data/culprits';
 import { SPICE_META, type RenderedLetter } from '../data/templates';
-import { renderShareCardToCanvas, shareOrDownloadCard } from '../lib/shareCard';
+import {
+  copyCardBlobToClipboard,
+  downloadCardBlob,
+  renderShareCardBlob,
+  shareCardBlob,
+} from '../lib/shareCard';
 import { soundEngine } from '../lib/sound';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
 import { HoldConfirmButton } from './HoldConfirmButton';
@@ -56,9 +62,13 @@ export function ResignationDrawer({
   const [showCustomReason, setShowCustomReason] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [copiedImage, setCopiedImage] = useState(false);
+  const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const copyImgTimerRef = useRef<number | null>(null);
+  const shareFeedbackTimerRef = useRef<number | null>(null);
 
   const meta = SPICE_META[spice];
   const culpritLabel = getCulpritLabel(culprit);
@@ -67,13 +77,30 @@ export function ResignationDrawer({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
+      if (shareFeedbackTimerRef.current !== null) {
+        window.clearTimeout(shareFeedbackTimerRef.current);
+      }
     };
   }, []);
 
-  // Re-render 4:5 share card canvas whenever modal opens or letter data changes
+  // Revoke object URL whenever it changes or on unmount
   useEffect(() => {
-    if (!cardModalOpen || !canvasRef.current) return;
-    void renderShareCardToCanvas(canvasRef.current, {
+    return () => {
+      if (cardPreviewUrl) URL.revokeObjectURL(cardPreviewUrl);
+    };
+  }, [cardPreviewUrl]);
+
+  // Pre-render 4:5 share card PNG blob & object URL whenever modal opens or letter data changes
+  useEffect(() => {
+    if (!cardModalOpen) {
+      setCardBlob(null);
+      setCardPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+
+    void renderShareCardBlob({
       spice,
       bossName: letter.bossName,
       yourName: letter.yourName,
@@ -81,7 +108,15 @@ export function ResignationDrawer({
       body: letter.body,
       culpritLabel,
       wantToQuit24h,
+    }).then((blob) => {
+      if (cancelled || !blob) return;
+      setCardBlob(blob);
+      setCardPreviewUrl(URL.createObjectURL(blob));
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     cardModalOpen,
     spice,
@@ -133,17 +168,54 @@ export function ResignationDrawer({
     }
   };
 
-  const handleShareOrDownload = async (preferNativeShare: boolean) => {
-    if (!canvasRef.current) return;
-    soundEngine.playCopyClick();
-    const outcome = await shareOrDownloadCard(canvasRef.current, spice, preferNativeShare);
-    if (outcome === 'downloaded') {
-      setShareFeedback('Saved PNG ✓');
-      window.setTimeout(() => setShareFeedback(null), 2000);
-    } else if (outcome === 'shared') {
-      setShareFeedback('Ready to share ✓');
-      window.setTimeout(() => setShareFeedback(null), 2000);
+  const showCardFeedback = (msg: string) => {
+    setShareFeedback(msg);
+    if (shareFeedbackTimerRef.current !== null) {
+      window.clearTimeout(shareFeedbackTimerRef.current);
     }
+    shareFeedbackTimerRef.current = window.setTimeout(() => setShareFeedback(null), 2400);
+  };
+
+  const cardFilename = `the-quit-button-level-${spice}.png`;
+
+  const handleShareCard = async () => {
+    if (!cardBlob) return;
+    soundEngine.playCopyClick();
+    const outcome = await shareCardBlob(cardBlob, {
+      filename: cardFilename,
+      title: 'The Quit Button',
+      text: `Ejection Notice · ${SITE_URL}`,
+    });
+    if (outcome === 'shared') {
+      showCardFeedback('Shared ✓');
+    } else if (outcome === 'copied') {
+      showCardFeedback('Copied image — paste it anywhere ✓');
+    } else if (outcome === 'downloaded') {
+      showCardFeedback('Saved PNG ✓');
+    } else if (outcome === 'failed') {
+      showCardFeedback('Long-press the image to copy or share');
+    }
+  };
+
+  const handleCopyCardImage = async () => {
+    if (!cardBlob) return;
+    soundEngine.playCopyClick();
+    const outcome = await copyCardBlobToClipboard(cardBlob);
+    if (outcome === 'copied') {
+      setCopiedImage(true);
+      if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
+      copyImgTimerRef.current = window.setTimeout(() => setCopiedImage(false), 2000);
+      showCardFeedback('Copied image — paste it anywhere ✓');
+    } else {
+      showCardFeedback('Long-press the image above to copy or share');
+    }
+  };
+
+  const handleDownloadCard = () => {
+    if (!cardBlob) return;
+    soundEngine.playCopyClick();
+    downloadCardBlob(cardBlob, cardFilename);
+    showCardFeedback('Saved PNG ✓');
   };
 
   const showPeek = fired && !drawerOpen;
@@ -516,45 +588,87 @@ export function ResignationDrawer({
               </button>
             </div>
 
-            <div className="flex justify-center">
-              <canvas
-                ref={canvasRef}
-                id="share-canvas"
-                width={1080}
-                height={1350}
-                className="w-full max-w-[340px] rounded-xl shadow-2xl border"
-                style={{ borderColor: 'var(--cp-border-strong)' }}
-              />
+            <div className="flex flex-col items-center gap-1.5">
+              <div
+                className="w-full max-w-[340px] aspect-[4/5] rounded-xl overflow-hidden shadow-2xl border"
+                style={{
+                  borderColor: 'var(--cp-border-strong)',
+                  backgroundColor: '#111214',
+                }}
+              >
+                {cardPreviewUrl && (
+                  <img
+                    id="share-canvas"
+                    src={cardPreviewUrl}
+                    alt={`4:5 resignation card — Level ${spice}: ${meta.name}`}
+                    className="w-full h-full block object-contain"
+                  />
+                )}
+              </div>
+              <p className="font-ed-mono text-[10px] m-0" style={{ color: 'var(--cp-muted)' }}>
+                Tip: long-press image on phone to Copy, Share, or Save to Photos
+              </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2">
               <button
                 id="share-card-primary-btn"
                 type="button"
-                onClick={() => handleShareOrDownload(true)}
-                className="font-ed-mono text-xs font-bold py-2.5 px-3 text-white cursor-pointer transition hover:brightness-110"
+                disabled={!cardBlob}
+                onClick={() => void handleShareCard()}
+                className="w-full font-ed-mono text-xs font-bold py-2.5 px-3 text-white cursor-pointer transition hover:brightness-110 disabled:opacity-50"
                 style={{
                   backgroundColor: 'var(--cp-accent)',
                   borderRadius: 'var(--cp-radius)',
                 }}
               >
-                {shareFeedback ?? 'SHARE / SAVE PNG'}
+                SHARE CARD →
               </button>
 
-              <button
-                id="download-card-btn"
-                type="button"
-                onClick={() => handleShareOrDownload(false)}
-                className="font-ed-mono text-xs font-bold py-2.5 px-3 border cursor-pointer transition hover:brightness-110"
-                style={{
-                  backgroundColor: 'var(--cp-panel-2)',
-                  borderColor: 'var(--cp-border-strong)',
-                  color: 'var(--cp-text)',
-                  borderRadius: 'var(--cp-radius)',
-                }}
-              >
-                DOWNLOAD PNG
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  id="copy-card-image-btn"
+                  type="button"
+                  disabled={!cardBlob}
+                  onClick={() => void handleCopyCardImage()}
+                  className="font-ed-mono text-xs font-bold py-2 px-3 border cursor-pointer transition hover:brightness-110 disabled:opacity-50"
+                  style={{
+                    backgroundColor: 'var(--cp-panel-2)',
+                    borderColor: copiedImage ? 'var(--cp-green)' : 'var(--cp-border-strong)',
+                    color: copiedImage ? 'var(--cp-green)' : 'var(--cp-text)',
+                    borderRadius: 'var(--cp-radius)',
+                  }}
+                >
+                  {copiedImage ? 'COPIED IMAGE ✓' : 'COPY IMAGE'}
+                </button>
+
+                <button
+                  id="download-card-btn"
+                  type="button"
+                  disabled={!cardBlob}
+                  onClick={handleDownloadCard}
+                  className="font-ed-mono text-xs font-bold py-2 px-3 border cursor-pointer transition hover:brightness-110 disabled:opacity-50"
+                  style={{
+                    backgroundColor: 'var(--cp-panel-2)',
+                    borderColor: 'var(--cp-border-strong)',
+                    color: 'var(--cp-text)',
+                    borderRadius: 'var(--cp-radius)',
+                  }}
+                >
+                  SAVE PNG
+                </button>
+              </div>
+
+              {shareFeedback && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="font-ed-mono text-[11px] text-center m-0 pt-0.5"
+                  style={{ color: 'var(--cp-green)' }}
+                >
+                  {shareFeedback}
+                </p>
+              )}
             </div>
           </div>
         </div>
