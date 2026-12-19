@@ -30,6 +30,9 @@ export interface Messages {
     clockTitle: string;
     clockTitleAt: (hour: number, minute: number) => string;
     footerTagline: string;
+    footerTemplates: string;
+    footerPulse: string;
+    footerAbout: string;
   };
 
   utilityBar: {

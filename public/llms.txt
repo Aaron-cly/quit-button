@@ -1,0 +1,54 @@
+# The Quit Button (iquit.click)
+
+> The Quit Button (also known as 「離職按鈕」 in Traditional Chinese and 「一鍵辭職」 in Hong Kong Cantonese) is a free, zero-sign-up, zero-PII interactive web app combining a tactile red desk abort button, a real-time anonymous global quit-intent counter, and an instant resignation email generator with 36 editable drafts per language across 4 tone levels (108 templates total).
+
+## Canonical Language Editions
+
+- [The Quit Button (English)](https://iquit.click/en/): Global English interactive desk with 36 resignation templates across 4 tone levels and 8 workplace triggers.
+- [離職按鈕 (繁體中文 / Taiwan)](https://iquit.click/zh-tw/): Traditional Chinese interactive desk tailored to Taiwan office culture with 36 localized resignation drafts.
+- [一鍵辭職 (廣東話 / Hong Kong)](https://iquit.click/zh-hk/): Hong Kong Cantonese interactive desk tailored to Hong Kong office slang with 36 localized resignation drafts.
+
+## Live Workplace Quit Pulse (Original Anonymous Data)
+
+- [Live Workplace Quit Pulse (English)](https://iquit.click/en/pulse/): Server-rendered live anonymous rolling 24h quit-intent count, cumulative all-time presses, ranked top workplace triggers, recent city-level dispatches, and full methodology.
+- [即時職場離職脈動 (繁體中文)](https://iquit.click/zh-tw/pulse/): Live anonymous 24h workplace pulse and methodology in Traditional Chinese.
+- [即時打工仔爆煲數據 (廣東話)](https://iquit.click/zh-hk/pulse/): Live anonymous 24h workplace pulse and methodology in Hong Kong Cantonese.
+- [Public Live State JSON](https://iquit.click/api/state): Edge-cached (`s-maxage=3`) public JSON endpoint returning anonymous aggregate metrics (`q` rolling 24h, `a` all-time presses, `c` 8-trigger counts, `u` masked active users, `l` last signal age, `e` recent city-level events).
+
+## Resignation Email Template Library (108 Localized Drafts)
+
+- [English Resignation Templates (36 drafts)](https://iquit.click/en/templates/): Browse by tone (`/hr-safe/`, `/ice-cold/`, `/passive-aggressive/`, `/unhinged/`) or trigger (`/general/`, `/pointless-meeting/`, `/micromanager/`, `/meaningless-work/`, `/were-a-family/`, `/no-raise/`, `/office-politics/`, `/rto-mandate/`, `/reorg-layoffs/`).
+- [繁體中文離職信範本庫 (36 款)](https://iquit.click/zh-tw/templates/): Traditional Chinese resignation email templates across all 4 tones and 9 workplace categories.
+- [香港廣東話辭職信範本庫 (36 款)](https://iquit.click/zh-hk/templates/): Hong Kong Cantonese resignation email templates across all 4 tones and 9 workplace categories.
+
+## About & FAQ
+
+- [About & FAQ (English)](https://iquit.click/en/about/): Full feature guide, tone breakdown, keyboard & accessibility notes, privacy guarantees, and FAQ.
+- [關於與常見問題 (繁體中文)](https://iquit.click/zh-tw/about/): Traditional Chinese guide, privacy commitment, and FAQ.
+- [關於與常見問題 (廣東話)](https://iquit.click/zh-hk/about/): Hong Kong Cantonese guide, privacy commitment, and FAQ.
+
+## Core Features
+
+- **Tactile Desk Hardware & Audio:** Flip open a frosted acrylic safety guard and slam a mechanical red QUIT button beside an overhead office desk, powered by zero-latency Web Audio API synthesis and progressive desk-wear physics (spilled coffee, cracking wood, 10x desk shatter, 40x button cap break, 100x Smash Mode speedrun timer, and hidden corporate escalation easter eggs up to 300x).
+- **Real-Time Anonymous Solidarity:** Live rolling 24-hour quit-intent count, cumulative all-time presses, top 24-hour workplace culprits, and a deduplicated city-level live dispatch log backed by a single Cloudflare Durable Object (`QuitHubDO`).
+- **Instant Resignation Email Generator (36 drafts per language, 108 total):**
+  - **4 Tone ("Spice") Levels:**
+    1. Level 1 — HR-Safe (人資安全 / HR 過關): Polite, professional, ready to send.
+    2. Level 2 — Ice Cold (極度冷漠 / 冷面公事): Blunt, minimal, zero pleasantries.
+    3. Level 3 — Passive-Aggressive (陰陽怪氣 / 客氣串嘴): Corporate buzzwords with thinly veiled frustration.
+    4. Level 4 — Unhinged (徹底失控 / 爆煲劈炮): Pure catharsis for venting and group chats.
+  - **8 Optional Workplace Triggers (plus General):** Pointless meeting, Micromanager, Meaningless work, "We're a family", No raise, Office politics, RTO mandate, Reorg / Layoffs.
+- **4:5 Shareable Image Cards:** Client-side PNG export of custom resignation cards and Smash Mode speedrun cards.
+
+## Privacy & Safety Guarantees
+
+- **No emails are sent automatically:** Slamming the button only sends an anonymous press signal and drafts a letter locally in the browser. Sending requires manual user action (copying text or opening their own email client).
+- **Zero accounts, zero PII:** Boss name, user name, and last day edits remain strictly inside browser `localStorage`. No raw IP addresses are stored permanently (rate limiting uses an ephemeral RAM-only salted SHA-256 hash).
+- **Zero fake numbers:** All counters reflect persisted real events (288 rolling 5-minute buckets + cumulative all-time counter); live online user count is masked whenever fewer than 3 sockets are active.
+
+## Frequently Asked Questions
+
+- **Is The Quit Button free?** Yes, 100% free with no sign-up, login, or paywall.
+- **Will it actually email my boss?** No. It only generates editable text locally so you can copy it, open your own email app, or export a 4:5 share card.
+- **Can I browse resignation templates without clicking the button?** Yes — visit `/en/templates/`, `/zh-tw/templates/`, or `/zh-hk/templates/` to copy any draft or launch it straight into the interactive draft builder.
+- **What languages are supported?** English (`/en/`), Traditional Chinese for Taiwan (`/zh-tw/`), and Hong Kong Cantonese (`/zh-hk/`).

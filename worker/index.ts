@@ -2,14 +2,27 @@ import { API_STATE_EDGE_CACHE_SECONDS, SITE_URL } from '../src/config';
 import {
   DOCUMENT_SEO_META,
   type Locale,
+  getLocalePath,
   resolveLocaleFromCountry,
 } from '../src/i18n/locale';
+import {
+  type InitStatePayload,
+  type WireInitMessage,
+  decodeWireInit,
+} from '../src/types/protocol';
 import {
   buildAssetFetchHeaders,
   buildHtmlResponseMetadata,
   resolveHtmlRouteDecision,
 } from './localeRouting';
+import { renderAboutPage, renderNotFoundPage, renderPulsePage } from './pulseAndAboutPages';
 import { QuitHubDO } from './quitHub';
+import { buildSitemapXml } from './sitemap';
+import {
+  renderTemplatesCulpritPage,
+  renderTemplatesHubPage,
+  renderTemplatesSpicePage,
+} from './templatePages';
 
 export { QuitHubDO };
 
@@ -17,6 +30,9 @@ export interface Env {
   QUIT_HUB: DurableObjectNamespace<QuitHubDO>;
   ASSETS: Fetcher;
 }
+
+const STATIC_ASSET_EXT_RE =
+  /\.(?:js|mjs|cjs|css|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|json|txt|xml|pdf|mp3|wav)$/i;
 
 function isLocalHostname(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
@@ -31,6 +47,32 @@ function resolveRequestCountry(request: Request, url: URL): string | undefined {
   return typeof cf?.country === 'string' ? cf.country : undefined;
 }
 
+function htmlResponse(
+  html: string,
+  method: string,
+  options: {
+    status?: number;
+    cacheControl: string;
+    vary?: string;
+    robotsHeader?: string;
+  },
+): Response {
+  const headers = new Headers({
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': options.cacheControl,
+  });
+  if (options.vary) {
+    headers.set('Vary', options.vary);
+  }
+  if (options.robotsHeader) {
+    headers.set('X-Robots-Tag', options.robotsHeader);
+  }
+  return new Response(method === 'HEAD' ? null : html, {
+    status: options.status ?? 200,
+    headers,
+  });
+}
+
 function rewriteDocumentForLocale(
   response: Response,
   defaultLocale: Locale,
@@ -38,7 +80,15 @@ function rewriteDocumentForLocale(
   isCanonicalLocaleRoute: boolean,
 ): Response {
   const seo = DOCUMENT_SEO_META[seoLocale];
-  const { canonicalUrl, cacheControl, vary, headTagsHtml } = buildHtmlResponseMetadata({
+  const {
+    canonicalUrl,
+    ogImageUrl,
+    ogImageAlt,
+    cacheControl,
+    vary,
+    headTagsHtml,
+    initialRootHtml,
+  } = buildHtmlResponseMetadata({
     isCanonicalLocaleRoute,
     defaultLocale,
     seoLocale,
@@ -95,6 +145,16 @@ function rewriteDocumentForLocale(
         el.setAttribute('content', seo.ogSiteName);
       },
     })
+    .on('meta[property="og:image"]', {
+      element(el) {
+        el.setAttribute('content', ogImageUrl);
+      },
+    })
+    .on('meta[property="og:image:alt"]', {
+      element(el) {
+        el.setAttribute('content', ogImageAlt);
+      },
+    })
     .on('meta[name="twitter:url"]', {
       element(el) {
         el.setAttribute('content', canonicalUrl);
@@ -108,6 +168,21 @@ function rewriteDocumentForLocale(
     .on('meta[name="twitter:description"]', {
       element(el) {
         el.setAttribute('content', seo.twitterDescription);
+      },
+    })
+    .on('meta[name="twitter:image"]', {
+      element(el) {
+        el.setAttribute('content', ogImageUrl);
+      },
+    })
+    .on('meta[name="twitter:image:alt"]', {
+      element(el) {
+        el.setAttribute('content', ogImageAlt);
+      },
+    })
+    .on('#root', {
+      element(el) {
+        el.setInnerContent(initialRootHtml, { html: true });
       },
     })
     .transform(
@@ -147,6 +222,77 @@ function isOriginAllowed(request: Request, requestUrl: URL): boolean {
   );
 }
 
+async function fetchEdgeCachedStateResponse(
+  origin: string,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const stateUrl = new URL('/api/state', origin).toString();
+  const cacheKey = new Request(stateUrl, { method: 'GET' });
+
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return cached;
+    }
+  }
+
+  const id = env.QUIT_HUB.idFromName('global');
+  const stub = env.QUIT_HUB.get(id);
+  const upstream = await stub.fetch(cacheKey);
+
+  if (!upstream.ok) {
+    return upstream;
+  }
+
+  const headers = new Headers(upstream.headers);
+  headers.set(
+    'Cache-Control',
+    `public, max-age=0, s-maxage=${API_STATE_EDGE_CACHE_SECONDS}`,
+  );
+  const cacheable = new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers,
+  });
+
+  if (cache) {
+    ctx.waitUntil(cache.put(cacheKey, cacheable.clone()));
+  }
+
+  return cacheable;
+}
+
+async function loadPulseState(
+  origin: string,
+  env: Env,
+  ctx: ExecutionContext,
+  nowMs: number,
+): Promise<InitStatePayload> {
+  const fallback: InitStatePayload = {
+    type: 'init',
+    wantToQuit24h: 0,
+    allTimePresses: 0,
+    activeUsers: null,
+    lastSignalAt: null,
+    recentEvents: [],
+    topCulprits: [],
+  };
+
+  try {
+    const resp = await fetchEdgeCachedStateResponse(origin, env, ctx);
+    if (!resp.ok) return fallback;
+    const raw = (await resp.json()) as Partial<WireInitMessage>;
+    if (raw && raw.t === 'i') {
+      return decodeWireInit(raw as WireInitMessage, nowMs);
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -171,42 +317,7 @@ export default {
 
       // Edge-cache GET /api/state for 3s per Cloudflare PoP to shield the DO from HTTP fallback floods
       if (url.pathname === '/api/state' && request.method === 'GET') {
-        const cache = typeof caches !== 'undefined' ? caches.default : null;
-        const cacheKey = new Request(new URL('/api/state', url.origin).toString(), {
-          method: 'GET',
-        });
-
-        if (cache) {
-          const cached = await cache.match(cacheKey);
-          if (cached) {
-            return cached;
-          }
-        }
-
-        const id = env.QUIT_HUB.idFromName('global');
-        const stub = env.QUIT_HUB.get(id);
-        const upstream = await stub.fetch(request);
-
-        if (!upstream.ok) {
-          return upstream;
-        }
-
-        const headers = new Headers(upstream.headers);
-        headers.set(
-          'Cache-Control',
-          `public, max-age=0, s-maxage=${API_STATE_EDGE_CACHE_SECONDS}`,
-        );
-        const cacheable = new Response(upstream.body, {
-          status: upstream.status,
-          statusText: upstream.statusText,
-          headers,
-        });
-
-        if (cache) {
-          ctx.waitUntil(cache.put(cacheKey, cacheable.clone()));
-        }
-
-        return cacheable;
+        return fetchEdgeCachedStateResponse(url.origin, env, ctx);
       }
 
       const id = env.QUIT_HUB.idFromName('global');
@@ -216,6 +327,18 @@ export default {
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       const route = resolveHtmlRouteDecision(url);
+
+      if (route.kind === 'sitemap') {
+        const xml = buildSitemapXml();
+        return new Response(request.method === 'HEAD' ? null : xml, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Cache-Control': 'public, max-age=3600',
+          },
+        });
+      }
+
       if (route.kind === 'redirect') {
         return new Response(null, {
           status: route.status,
@@ -223,6 +346,68 @@ export default {
             Location: route.location,
             'Cache-Control': 'public, max-age=3600',
           },
+        });
+      }
+
+      if (route.kind === 'geo-redirect') {
+        const country = resolveRequestCountry(request, url);
+        const defaultLocale = resolveLocaleFromCountry(country);
+        const targetLocation = `${url.origin}${getLocalePath(defaultLocale)}${route.subpath}${route.search}`;
+        return new Response(null, {
+          status: route.status,
+          headers: {
+            Location: targetLocation,
+            Vary: 'CF-IPCountry',
+            'Cache-Control': 'private, no-store',
+          },
+        });
+      }
+
+      if (route.kind === 'pulse') {
+        const nowMs = Date.now();
+        const state = await loadPulseState(url.origin, env, ctx, nowMs);
+        return htmlResponse(renderPulsePage(route.locale, state, nowMs), request.method, {
+          cacheControl: 'public, max-age=15, s-maxage=30',
+        });
+      }
+
+      if (route.kind === 'about') {
+        return htmlResponse(renderAboutPage(route.locale), request.method, {
+          cacheControl: 'public, max-age=300, s-maxage=3600',
+        });
+      }
+
+      if (route.kind === 'templates-hub') {
+        return htmlResponse(renderTemplatesHubPage(route.locale), request.method, {
+          cacheControl: 'public, max-age=300, s-maxage=3600',
+        });
+      }
+
+      if (route.kind === 'templates-spice') {
+        return htmlResponse(
+          renderTemplatesSpicePage(route.locale, route.spice),
+          request.method,
+          {
+            cacheControl: 'public, max-age=300, s-maxage=3600',
+          },
+        );
+      }
+
+      if (route.kind === 'templates-culprit') {
+        return htmlResponse(
+          renderTemplatesCulpritPage(route.locale, route.culprit),
+          request.method,
+          {
+            cacheControl: 'public, max-age=300, s-maxage=3600',
+          },
+        );
+      }
+
+      if (route.kind === 'not-found') {
+        return htmlResponse(renderNotFoundPage(route.locale, url.pathname), request.method, {
+          status: 404,
+          cacheControl: 'no-store',
+          robotsHeader: 'noindex',
         });
       }
 
@@ -248,6 +433,22 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResp = await env.ASSETS.fetch(request);
+    if (
+      assetResp.status === 404 &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !STATIC_ASSET_EXT_RE.test(url.pathname)
+    ) {
+      const country = resolveRequestCountry(request, url);
+      const fallbackLocale = resolveLocaleFromCountry(country);
+      return htmlResponse(renderNotFoundPage(fallbackLocale, url.pathname), request.method, {
+        status: 404,
+        cacheControl: 'no-store',
+        vary: 'CF-IPCountry',
+        robotsHeader: 'noindex',
+      });
+    }
+
+    return assetResp;
   },
 } satisfies ExportedHandler<Env>;

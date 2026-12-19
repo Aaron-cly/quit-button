@@ -19,6 +19,9 @@ export const ZH_HK_MESSAGES: Messages = {
     clockTitle: '下晝 4:47',
     clockTitleAt: (hour, minute) => `下晝 ${hour}:${String(minute).padStart(2, '0')}`,
     footerTagline: '免登記 · 零個人資料 · 純粹發洩',
+    footerTemplates: '辭職信範本',
+    footerPulse: '即時爆煲數據',
+    footerAbout: '關於與常見問題',
   },
 
   utilityBar: {

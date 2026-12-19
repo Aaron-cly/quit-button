@@ -19,6 +19,9 @@ export const ZH_TW_MESSAGES: Messages = {
     clockTitle: '下午 4:47',
     clockTitleAt: (hour, minute) => `下午 ${hour}:${String(minute).padStart(2, '0')}`,
     footerTagline: '免註冊 · 零個資 · 純粹宣洩',
+    footerTemplates: '離職信範本',
+    footerPulse: '即時職場脈動',
+    footerAbout: '關於與常見問題',
   },
 
   utilityBar: {

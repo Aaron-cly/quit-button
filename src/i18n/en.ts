@@ -19,6 +19,9 @@ export const EN_MESSAGES: Messages = {
     clockTitle: '4:47 PM',
     clockTitleAt: (hour, minute) => `${hour}:${String(minute).padStart(2, '0')} PM`,
     footerTagline: 'Zero accounts · Zero PII · Pure catharsis',
+    footerTemplates: 'Templates',
+    footerPulse: 'Live Pulse',
+    footerAbout: 'About & FAQ',
   },
 
   utilityBar: {

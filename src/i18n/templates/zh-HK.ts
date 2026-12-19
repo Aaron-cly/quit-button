@@ -1,4 +1,4 @@
-import type { LetterTemplate } from '../../data/templates';
+import type { LetterTemplate } from '../../data/templateCatalog';
 
 export const ZH_HK_TEMPLATES: readonly LetterTemplate[] = [
   // =========================================================================

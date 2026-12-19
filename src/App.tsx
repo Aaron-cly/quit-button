@@ -10,12 +10,18 @@ import { getCulpritLabel } from './data/culprits';
 import {
   type Locale,
   buildLocaleUrl,
+  getLocalePath,
   getMessages,
   readUrlLocaleOverride,
   readUrlPathLocaleOverride,
   resolveInitialLocale,
 } from './i18n';
 import { I18nProvider } from './i18n/context';
+import {
+  type ParsedDraftDeepLink,
+  parseDraftDeepLink,
+  stripDraftDeepLinkParams,
+} from './lib/draftDeepLink';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
 import { SHATTER_HITS } from './lib/deskPhysics';
 import type { EnvelopeOrigin } from './lib/envelopeSequence';
@@ -84,9 +90,14 @@ const INITIAL_REALTIME: RealtimeState = {
 };
 
 export function App() {
-  const [initialBoot] = useState<{ localState: LocalUserState; locale: Locale }>(() => {
+  const [initialBoot] = useState<{
+    localState: LocalUserState;
+    locale: Locale;
+    deepLink: ParsedDraftDeepLink;
+  }>(() => {
     const now = new Date();
     const pathname = typeof window !== 'undefined' ? window.location.pathname : undefined;
+    const search = typeof window !== 'undefined' ? window.location.search : '';
     const fallbackLocale = resolveInitialLocale({ pathname });
     const loaded = loadLocalState(now, fallbackLocale);
     const resolvedLocale = resolveInitialLocale({
@@ -96,6 +107,7 @@ export function App() {
     soundEngine.setMuted(loaded.soundMuted);
     return {
       locale: resolvedLocale,
+      deepLink: parseDraftDeepLink(search),
       localState: {
         ...loaded,
         lastFields: syncUntouchedDefaultFields(loaded.lastFields, resolvedLocale, now),
@@ -117,7 +129,7 @@ export function App() {
   // Core interaction state machine
   const [coverOpen, setCoverOpen] = useState(false);
   const [fired, setFired] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(initialBoot.deepLink.openDrawer);
   const [sessionImpacts, setSessionImpacts] = useState(0);
   const [deskHits, setDeskHits] = useState(0);
   const [desksDestroyed, setDesksDestroyed] = useState(0);
@@ -143,8 +155,8 @@ export function App() {
   const [smashFinishedElapsedMs, setSmashFinishedElapsedMs] = useState<number | null>(null);
 
   // Resignation draft controls
-  const [culprit, setCulprit] = useState<CulpritId | null>(null);
-  const [spice, setSpice] = useState<SpiceLevel>(1);
+  const [culprit, setCulprit] = useState<CulpritId | null>(initialBoot.deepLink.culprit);
+  const [spice, setSpice] = useState<SpiceLevel>(initialBoot.deepLink.spice ?? 1);
 
   const realtimeClientRef = useRef<RealtimeClient | null>(null);
   const deskShatterEnrichedRef = useRef<boolean>(false);
@@ -290,12 +302,13 @@ export function App() {
     );
   }, []);
 
-  // Normalize `/` or legacy `?lang=` (and non-canonical casing in Vite dev) without adding a Back entry
+  // Normalize `/`, legacy `?lang=`, or consumed `?culprit=&spice=&draft=` params without adding a Back entry
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const cleanedSearch = stripDraftDeepLinkParams(window.location.search);
     const canonicalUrl = buildLocaleUrl(
       initialBoot.locale,
-      window.location.search,
+      cleanedSearch,
       window.location.hash,
     );
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -910,14 +923,42 @@ export function App() {
 
         {/* Quiet Editorial Footer */}
         <footer
-          className="px-5 sm:px-8 py-3 border-t flex flex-wrap items-center justify-between gap-2 font-ed-mono text-xs"
+          className="px-5 sm:px-8 py-3 border-t flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-ed-mono text-xs"
           style={{
             backgroundColor: 'var(--paper)',
             borderColor: 'var(--rule2)',
             color: 'var(--ink3)',
           }}
         >
-          <span>{SITE_URL}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{SITE_URL}</span>
+            <nav
+              aria-label="Resources"
+              className="inline-flex flex-wrap items-center gap-x-3.5 gap-y-1"
+            >
+              <a
+                href={`${getLocalePath(locale)}templates/`}
+                className="py-1 transition-colors hover:underline underline-offset-4"
+                style={{ color: 'var(--ink2)' }}
+              >
+                {t.hero.footerTemplates}
+              </a>
+              <a
+                href={`${getLocalePath(locale)}pulse/`}
+                className="py-1 transition-colors hover:underline underline-offset-4"
+                style={{ color: 'var(--ink2)' }}
+              >
+                {t.hero.footerPulse}
+              </a>
+              <a
+                href={`${getLocalePath(locale)}about/`}
+                className="py-1 transition-colors hover:underline underline-offset-4"
+                style={{ color: 'var(--ink2)' }}
+              >
+                {t.hero.footerAbout}
+              </a>
+            </nav>
+          </div>
           <span>{t.hero.footerTagline}</span>
         </footer>
       </div>

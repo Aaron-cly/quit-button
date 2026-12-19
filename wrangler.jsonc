@@ -6,10 +6,11 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none",
     "run_worker_first": [
       "/",
       "/index.html",
+      "/sitemap.xml",
       "/en",
       "/en/*",
       "/zh-tw",
@@ -20,6 +21,12 @@
       "/zh-hk/*",
       "/zh-HK",
       "/zh-HK/*",
+      "/pulse",
+      "/pulse/*",
+      "/about",
+      "/about/*",
+      "/templates",
+      "/templates/*",
       "/ws",
       "/api/*"
     ]

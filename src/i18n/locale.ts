@@ -47,6 +47,8 @@ export interface DocumentSeoMeta {
   ogTitle: string;
   ogDescription: string;
   ogSiteName: string;
+  ogImagePath: string;
+  ogImageAlt: string;
   twitterTitle: string;
   twitterDescription: string;
 }
@@ -61,6 +63,9 @@ export const DOCUMENT_SEO_META: Record<Locale, DocumentSeoMeta> = {
     ogDescription:
       "Lift the guard, slam the button, and get a resignation draft ready before Friday's emotional amnesia kicks in.",
     ogSiteName: 'The Quit Button',
+    ogImagePath: '/og-en.png',
+    ogImageAlt:
+      'The Quit Button — red desk abort button with its acrylic safety guard flipped open and 4 resignation draft tone levels.',
     twitterTitle: 'The Quit Button',
     twitterDescription:
       'Real-time solidarity for anyone staring at 4:47 PM + 36 instant resignation drafts.',
@@ -74,6 +79,9 @@ export const DOCUMENT_SEO_META: Record<Locale, DocumentSeoMeta> = {
     ogDescription:
       '掀開護蓋、拍下按鈕，趁下一次週會前先把離職信草稿準備好。',
     ogSiteName: '離職按鈕',
+    ogImagePath: '/og-zh-tw.png',
+    ogImageAlt:
+      '離職按鈕 — 掀開安全護蓋的桌上紅色離職按鈕與四種嗆辣程度離職信草稿預覽圖。',
     twitterTitle: '離職按鈕 The Quit Button',
     twitterDescription:
       '獻給正在盯著下午 4:47 的每個人：即時職場共鳴 + 36 種一鍵離職信草稿。',
@@ -87,6 +95,9 @@ export const DOCUMENT_SEO_META: Record<Locale, DocumentSeoMeta> = {
     ogDescription:
       '揭蓋撳掣，趁老細再約你照肺之前，整定封辭職信睇門口先。',
     ogSiteName: '一鍵辭職',
+    ogImagePath: '/og-zh-hk.png',
+    ogImageAlt:
+      '一鍵辭職 — 揭開安全蓋嘅枱面紅色「一鍵辭職」掣同四級火爆程度辭職信草稿預覽圖。',
     twitterTitle: '一鍵辭職 The Quit Button',
     twitterDescription:
       '獻俾每個望住 4:47 PM 等收工嘅香港打工仔：即時圍爐＋36 款廣東話辭職信草稿。',
@@ -175,6 +186,14 @@ export function getLocalePath(locale: Locale): string {
 export function getCanonicalLocaleUrl(locale: Locale, origin?: string): string {
   const baseOrigin = (origin ?? `https://${SITE_URL}`).replace(/\/+$/, '');
   return `${baseOrigin}${getLocalePath(locale)}`;
+}
+
+/**
+ * Returns the absolute Open Graph / Twitter preview image URL for a locale.
+ */
+export function getOgImageUrl(locale: Locale, origin?: string): string {
+  const baseOrigin = (origin ?? `https://${SITE_URL}`).replace(/\/+$/, '');
+  return `${baseOrigin}${DOCUMENT_SEO_META[locale].ogImagePath}`;
 }
 
 /**

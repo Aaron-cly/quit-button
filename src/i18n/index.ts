@@ -11,6 +11,7 @@ export {
   buildLocaleUrl,
   getCanonicalLocaleUrl,
   getLocalePath,
+  getOgImageUrl,
   isChineseLocale,
   isLocale,
   parseLocaleParam,

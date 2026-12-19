@@ -8,20 +8,356 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/" />
   </url>
   <url>
     <loc>https://iquit.click/zh-tw/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/" />
   </url>
   <url>
     <loc>https://iquit.click/zh-hk/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/" />
     <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/pulse/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/pulse/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/pulse/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/pulse/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/pulse/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/pulse/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/pulse/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/pulse/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/pulse/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/pulse/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/about/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/about/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/about/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/about/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/about/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/about/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/about/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/hr-safe/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/hr-safe/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/hr-safe/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/hr-safe/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/hr-safe/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/hr-safe/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/hr-safe/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/ice-cold/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/ice-cold/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/ice-cold/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/ice-cold/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/ice-cold/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/ice-cold/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/ice-cold/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/passive-aggressive/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/passive-aggressive/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/passive-aggressive/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/passive-aggressive/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/passive-aggressive/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/passive-aggressive/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/passive-aggressive/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/unhinged/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/unhinged/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/unhinged/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/unhinged/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/unhinged/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/unhinged/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/unhinged/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/general/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/general/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/general/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/general/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/general/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/general/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/general/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/pointless-meeting/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/pointless-meeting/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/pointless-meeting/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/pointless-meeting/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/pointless-meeting/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/pointless-meeting/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/pointless-meeting/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/micromanager/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/micromanager/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/micromanager/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/micromanager/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/micromanager/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/micromanager/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/micromanager/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/meaningless-work/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/meaningless-work/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/meaningless-work/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/meaningless-work/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/meaningless-work/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/meaningless-work/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/meaningless-work/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/were-a-family/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/were-a-family/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/were-a-family/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/were-a-family/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/were-a-family/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/were-a-family/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/were-a-family/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/no-raise/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/no-raise/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/no-raise/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/no-raise/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/no-raise/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/no-raise/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/no-raise/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/office-politics/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/office-politics/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/office-politics/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/office-politics/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/office-politics/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/office-politics/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/office-politics/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/rto-mandate/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/rto-mandate/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/rto-mandate/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/rto-mandate/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/rto-mandate/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/rto-mandate/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/rto-mandate/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/en/templates/reorg-layoffs/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/reorg-layoffs/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-tw/templates/reorg-layoffs/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/reorg-layoffs/" />
+  </url>
+  <url>
+    <loc>https://iquit.click/zh-hk/templates/reorg-layoffs/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://iquit.click/en/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-TW" href="https://iquit.click/zh-tw/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hant-HK" href="https://iquit.click/zh-hk/templates/reorg-layoffs/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://iquit.click/en/templates/reorg-layoffs/" />
   </url>
 </urlset>
