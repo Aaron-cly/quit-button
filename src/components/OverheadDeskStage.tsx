@@ -1,8 +1,13 @@
 import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import {
+  BUTTON_CRACKS,
+  BUTTON_LABEL_CHIPS,
+  BUTTON_RIM_CHIPS,
+  BUTTON_SCUFFS,
   COFFEE_DROPS,
   DESK_SLABS,
   FAULT_RAYS,
+  HOUSING_SCARS,
   IMPACT_CENTER,
   LOOSE_LEAVES,
   POPPED_KEYCAPS,
@@ -10,6 +15,7 @@ import {
   SOIL_CRUMBS,
   type ItemTransform,
   buildImpactParticles,
+  computeButtonWearState,
   computeDeskVisualState,
   getCrackRayPath,
   getLooseLeafTransform,
@@ -19,6 +25,7 @@ import {
 } from '../lib/deskPhysics';
 
 import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
+import { SMASH_CHECK_IN_MODAL_HITS } from '../lib/officeIntervention';
 import type { RepeatCalloutInfo } from '../lib/storage';
 import { RepeatCallout } from './RepeatCallout';
 
@@ -28,6 +35,8 @@ interface OverheadDeskStageProps {
   localImpacts: number;
   deskHits: number;
   impactSeq: number;
+  smashMode?: boolean;
+  smashTargetHits?: number;
   buttonBroken?: boolean;
   buttonBurstSeq?: number;
   repeatCallout?: RepeatCalloutInfo | null;
@@ -58,6 +67,8 @@ export function OverheadDeskStage({
   localImpacts,
   deskHits,
   impactSeq,
+  smashMode = false,
+  smashTargetHits = SMASH_CHECK_IN_MODAL_HITS,
   buttonBroken = false,
   buttonBurstSeq = 0,
   repeatCallout = null,
@@ -71,6 +82,10 @@ export function OverheadDeskStage({
   const deskSvgRef = useRef<SVGSVGElement>(null);
 
   const desk = useMemo(() => computeDeskVisualState(deskHits), [deskHits]);
+  const buttonWear = useMemo(
+    () => computeButtonWearState(deskHits, impactSeq),
+    [deskHits, impactSeq],
+  );
   const particles = useMemo(
     () => buildImpactParticles(deskHits, impactSeq),
     [deskHits, impactSeq],
@@ -102,13 +117,25 @@ export function OverheadDeskStage({
     }
   }, [impactSeq]);
 
-  const armStatusText = coverOpen
-    ? buttonBroken
-      ? 'SWITCH EXPOSED · KEEP GOING'
-      : (desk.statusLabel ?? (fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT'))
-    : desk.isShattered
-      ? 'DESK SHATTERED · LIFT GUARD'
-      : 'SAFE · LIFT GUARD';
+  const smashActive = smashMode && localImpacts < smashTargetHits;
+  const smashProgressPct = Math.min(
+    100,
+    Math.round((localImpacts / Math.max(1, smashTargetHits)) * 100),
+  );
+
+  const armStatusText = smashActive
+    ? coverOpen
+      ? desk.isShattered
+        ? `DESK SHATTERED · SMASH TO ${smashTargetHits}`
+        : `SMASH MODE · GO TO ${smashTargetHits}`
+      : 'SMASH MODE · LIFT GUARD'
+    : coverOpen
+      ? buttonBroken
+        ? 'SWITCH EXPOSED · KEEP GOING'
+        : (desk.statusLabel ?? (fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT'))
+      : desk.isShattered
+        ? 'DESK SHATTERED · LIFT GUARD'
+        : 'SAFE · LIFT GUARD';
 
   const stageShakeVars: CSSProperties = {
     aspectRatio: '460 / 420',
@@ -125,6 +152,19 @@ export function OverheadDeskStage({
   const coffeeDrops = COFFEE_DROPS.filter((d) => deskHits >= d.minHits);
   const soilCrumbs = SOIL_CRUMBS.filter((s) => deskHits >= s.minHits);
   const looseLeaves = LOOSE_LEAVES.filter((l) => deskHits >= l.minHits);
+  const buttonScuffs = BUTTON_SCUFFS.filter((s) => deskHits >= s.minHits);
+  const buttonCracks = BUTTON_CRACKS.filter((c) => deskHits >= c.minHits);
+  const buttonRimChips = BUTTON_RIM_CHIPS.filter((c) => deskHits >= c.minHits);
+  const buttonLabelChips = BUTTON_LABEL_CHIPS.filter((c) => deskHits >= c.minHits);
+  const housingScars = HOUSING_SCARS.filter((s) => deskHits >= s.minHits);
+
+  const buttonWearVars = {
+    '--wear-sag': `${Math.round(buttonWear.depressPx)}px`,
+    '--wear-lip-loss': `${buttonWear.lipLossPx}px`,
+    '--cap-tilt': `${buttonWear.capTiltDeg}deg`,
+    '--cap-brightness': `${buttonWear.capBrightness}`,
+    '--cap-saturate': `${buttonWear.capSaturate}`,
+  } as CSSProperties;
 
   // Switch to individual clipped slabs starting at hit 8 so pre-split -> shatter animates seamlessly
   const useFracturedSlabs = deskHits >= SHATTER_HITS - 2;
@@ -1290,16 +1330,83 @@ export function OverheadDeskStage({
           <div
             className="desk-item-drift flex flex-col items-center"
             style={{
-              transform: `translate(${desk.items.buttonHousing.x.toFixed(1)}px, ${desk.items.buttonHousing.y.toFixed(1)}px) rotate(${desk.items.buttonHousing.rotate.toFixed(1)}deg) scale(${desk.items.buttonHousing.scale ?? 1})`,
+              transform: `translate(${Math.round(desk.items.buttonHousing.x)}px, ${Math.round(desk.items.buttonHousing.y)}px) rotate(${desk.items.buttonHousing.rotate.toFixed(1)}deg)`,
             }}
           >
             <div ref={shakeRef} id="hw-shake-box" className="flex flex-col items-center">
             <div
               id="desk-button-housing"
+              data-wear-hits={deskHits}
               className={`desk-button-housing desk-button-housing-pad cover-perspective relative rounded-[26px] ${
                 coverOpen ? 'is-armed' : ''
               }`}
             >
+              {/* Progressive outer graphite housing grime, coffee flecks, metallic dings & cracks (> 10x) */}
+              {buttonWear.wearLevel > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[26px] overflow-hidden"
+                >
+                  <svg
+                    viewBox="0 0 160 160"
+                    preserveAspectRatio="none"
+                    className="w-full h-full"
+                    fill="none"
+                  >
+                    <defs>
+                      <radialGradient id="housing-scorch" cx="50%" cy="50%" r="55%">
+                        <stop offset="56%" stopColor="rgba(0,0,0,0)" />
+                        <stop
+                          offset="82%"
+                          stopColor={`rgba(14, 6, 4, ${buttonWear.housingDirtOpacity.toFixed(2)})`}
+                        />
+                        <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+                      </radialGradient>
+                    </defs>
+                    <rect x="0" y="0" width="160" height="160" fill="url(#housing-scorch)" />
+                    {housingScars.map((scar) => {
+                      if (scar.kind === 'coffee') {
+                        return (
+                          <circle
+                            key={scar.id}
+                            cx={scar.cx}
+                            cy={scar.cy}
+                            r={scar.r}
+                            fill="var(--coffee-spill)"
+                            opacity="0.68"
+                          />
+                        );
+                      }
+                      if (scar.kind === 'ding') {
+                        return (
+                          <path
+                            key={scar.id}
+                            d={scar.d}
+                            stroke="rgba(220, 228, 232, 0.24)"
+                            strokeWidth={scar.width ?? 1.0}
+                            strokeLinecap="round"
+                          />
+                        );
+                      }
+                      return (
+                        <g key={scar.id} strokeLinecap="round" strokeLinejoin="round">
+                          <path
+                            d={scar.d}
+                            stroke="rgba(210, 220, 224, 0.16)"
+                            strokeWidth={(scar.width ?? 1.25) + 0.7}
+                          />
+                          <path
+                            d={scar.d}
+                            stroke="rgba(6, 8, 10, 0.78)"
+                            strokeWidth={scar.width ?? 1.25}
+                          />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              )}
+
               <div
                 id="button-socket"
                 className="button-socket-c relative flex items-center justify-center rounded-full"
@@ -1313,6 +1420,7 @@ export function OverheadDeskStage({
                   id="quit-btn"
                   type="button"
                   onClick={coverOpen ? onPressQuit : onOpenCover}
+                  style={buttonBroken ? undefined : buttonWearVars}
                   className={`${
                     buttonBroken
                       ? 'abort-button-broken'
@@ -1394,22 +1502,219 @@ export function OverheadDeskStage({
                         />
                       </svg>
                       {/* Exposed inner emergency plunger switch */}
-                      <span className="button-inner-plunger relative z-10 flex flex-col items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full">
+                      <span
+                        key={impactSeq}
+                        className={`button-inner-plunger ${impactSeq > 0 ? 'button-cap-slam' : ''} ${
+                          buttonWear.ledFlickering ? 'button-led-flicker' : ''
+                        } relative z-10 flex flex-col items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden`}
+                      >
                         <span className="font-ed-mono text-xs sm:text-sm font-black tracking-[0.12em] drop-shadow">
                           QUIT
                         </span>
                         <span className="font-ed-mono text-[9px] tracking-widest opacity-85">
                           RAW
                         </span>
+                        {impactSeq > 0 && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 120 120"
+                            className="pointer-events-none absolute inset-0 w-full h-full"
+                            fill="none"
+                          >
+                            <circle
+                              cx={buttonWear.strikeX}
+                              cy={buttonWear.strikeY}
+                              r="20"
+                              stroke="rgba(255, 240, 210, 0.85)"
+                              className="button-strike-ring"
+                            />
+                          </svg>
+                        )}
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] drop-shadow">
-                        QUIT
-                      </span>
-                      <span className="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">
-                        EJECT
+                      {/* Clipped dome wear: filtered red gradient + dulling gloss, thumb scorch, scuffs, crazing, glowing cracks & rim chips */}
+                      <div
+                        aria-hidden="true"
+                        className="abort-button-dome-bg pointer-events-none absolute inset-0 rounded-full overflow-hidden"
+                      >
+                        {/* Factory specular gloss (progressively scratched & dulled away) */}
+                        <div
+                          className="absolute inset-0 rounded-full transition-opacity duration-200"
+                          style={{
+                            opacity: buttonWear.glossOpacity,
+                            background:
+                              'radial-gradient(ellipse 68% 42% at 38% 24%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 58%, transparent 82%)',
+                          }}
+                        />
+
+                        {/* Subtle matte thumb patina building after 10x (keeps red bright) */}
+                        {buttonWear.scorchOpacity > 0 && (
+                          <div
+                            className="absolute inset-0 rounded-full transition-opacity duration-200"
+                            style={{
+                              opacity: buttonWear.scorchOpacity,
+                              background:
+                                'radial-gradient(circle at 50% 52%, rgba(92, 12, 4, 0.42) 0%, rgba(120, 18, 6, 0.16) 46%, transparent 72%)',
+                            }}
+                          />
+                        )}
+
+                        {(buttonWear.wearLevel > 0 || impactSeq > 0) && (
+                          <svg
+                            id="button-wear-svg"
+                            viewBox="0 0 120 120"
+                            className="absolute inset-0 w-full h-full"
+                            fill="none"
+                          >
+                            {/* Fine thumb scuffs & micro-scratches */}
+                            {buttonScuffs.map((scuff) =>
+                              scuff.kind === 'smudge' ? (
+                                <circle
+                                  key={scuff.id}
+                                  cx={scuff.x1}
+                                  cy={scuff.y1}
+                                  r={scuff.width}
+                                  fill="rgba(255, 224, 210, 0.05)"
+                                  stroke="rgba(110, 14, 6, 0.12)"
+                                  strokeWidth="0.9"
+                                />
+                              ) : (
+                                <line
+                                  key={scuff.id}
+                                  x1={scuff.x1}
+                                  y1={scuff.y1}
+                                  x2={scuff.x2}
+                                  y2={scuff.y2}
+                                  stroke="rgba(255, 224, 212, 0.34)"
+                                  strokeWidth={scuff.width}
+                                  strokeLinecap="round"
+                                />
+                              ),
+                            )}
+
+                            {/* Subtle internal warm glow leaking through deep fissures */}
+                            {buttonWear.crackGlowOpacity > 0 && (
+                              <g style={{ opacity: buttonWear.crackGlowOpacity }}>
+                                <g
+                                  className={buttonWear.ledFlickering ? 'button-led-flicker' : undefined}
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  {buttonCracks
+                                    .filter((c) => c.glows)
+                                    .map((crack) => (
+                                      <path
+                                        key={`glow-${crack.id}`}
+                                        d={crack.d}
+                                        stroke="#ff9640"
+                                        strokeWidth={crack.width + 1.5}
+                                        opacity="0.45"
+                                      />
+                                    ))}
+                                </g>
+                              </g>
+                            )}
+
+                            {/* Fine plastic crazing highlight + hairline fracture core */}
+                            {buttonCracks.map((crack) => (
+                              <g key={crack.id} strokeLinecap="round" strokeLinejoin="round">
+                                <path
+                                  d={crack.d}
+                                  stroke="rgba(255, 210, 198, 0.38)"
+                                  strokeWidth={crack.width + 0.55}
+                                />
+                                <path
+                                  d={crack.d}
+                                  stroke="rgba(58, 8, 4, 0.85)"
+                                  strokeWidth={crack.width}
+                                />
+                              </g>
+                            ))}
+
+                            {/* Slim chipped bites flush against the outer dome rim */}
+                            {buttonRimChips.map((chip) => (
+                              <polygon
+                                key={chip.id}
+                                points={chip.points}
+                                fill="#5c0b04"
+                                stroke="rgba(255, 160, 140, 0.36)"
+                                strokeWidth="0.65"
+                                strokeLinejoin="round"
+                              />
+                            ))}
+
+                            {/* Per-click slap imprint & expanding ring right at strike point */}
+                            {impactSeq > 0 && (
+                              <g key={`strike-${impactSeq}`}>
+                                <circle
+                                  cx={buttonWear.strikeX}
+                                  cy={buttonWear.strikeY}
+                                  r="17"
+                                  fill="rgba(255, 238, 214, 0.34)"
+                                  className="button-strike-flash"
+                                />
+                                <circle
+                                  cx={buttonWear.strikeX}
+                                  cy={buttonWear.strikeY}
+                                  r="20"
+                                  stroke="rgba(255, 245, 224, 0.85)"
+                                  className="button-strike-ring"
+                                />
+                              </g>
+                            )}
+                          </svg>
+                        )}
+                      </div>
+
+                      {/* Distressed QUIT / EJECT silkscreen with punch recoil & paint chips moving together */}
+                      <span
+                        key={impactSeq}
+                        className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-full overflow-hidden ${
+                          impactSeq > 0 ? 'button-cap-slam' : ''
+                        }`}
+                      >
+                        <span
+                          className="relative w-full h-full flex flex-col items-center justify-center transition-transform duration-150"
+                          style={{
+                            transform: `translate(${Math.round(buttonWear.labelShiftX)}px, ${Math.round(buttonWear.labelShiftY)}px) rotate(${buttonWear.labelTiltDeg}deg)`,
+                          }}
+                        >
+                          <span
+                            className="flex flex-col items-center justify-center"
+                            style={{ opacity: buttonWear.labelOpacity }}
+                          >
+                            <span className="font-ed-mono text-xl sm:text-2xl font-black tracking-[0.14em] [text-shadow:0_1px_2px_rgba(0,0,0,0.28)]">
+                              QUIT
+                            </span>
+                            <span className="font-ed-mono text-xs tracking-wider opacity-85 mt-0.5">
+                              EJECT
+                            </span>
+                          </span>
+
+                          {buttonLabelChips.length > 0 && (
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 120 120"
+                              className="pointer-events-none absolute inset-0 w-full h-full"
+                              fill="none"
+                            >
+                              {buttonLabelChips.map((chip) => (
+                                <rect
+                                  key={chip.id}
+                                  x={chip.x}
+                                  y={chip.y}
+                                  width={chip.w}
+                                  height={chip.h}
+                                  rx="0.8"
+                                  fill="rgba(218, 38, 18, 0.85)"
+                                  transform={`rotate(${chip.rotate} ${chip.x + chip.w / 2} ${chip.y + chip.h / 2})`}
+                                />
+                              ))}
+                            </svg>
+                          )}
+                        </span>
                       </span>
                     </>
                   )}
@@ -1472,8 +1777,8 @@ export function OverheadDeskStage({
                   }`}
                   aria-label="Lift acrylic safety cover to arm the quit button"
                 >
-                  {/* Hairline crack on acrylic cover at heavy damage */}
-                  {deskHits >= 7 && (
+                  {/* Progressive scuffs & hairline cracks on acrylic cover (starts > 10x) */}
+                  {deskHits > 10 && (
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 120 120"
@@ -1481,11 +1786,27 @@ export function OverheadDeskStage({
                       fill="none"
                     >
                       <path
-                        d="M18 102 L46 78 L58 60 L82 44 M58 60 L74 72"
-                        stroke="rgba(255,255,255,0.65)"
-                        strokeWidth="1.4"
+                        d="M28 32 L44 46"
+                        stroke="rgba(255,255,255,0.34)"
+                        strokeWidth="1"
                         strokeLinecap="round"
                       />
+                      {deskHits >= 18 && (
+                        <path
+                          d="M88 26 L72 42 M82 78 L96 90"
+                          stroke="rgba(255,255,255,0.38)"
+                          strokeWidth="1.1"
+                          strokeLinecap="round"
+                        />
+                      )}
+                      {deskHits >= 30 && (
+                        <path
+                          d="M18 102 L46 78 L58 60 L82 44 M58 60 L74 72"
+                          stroke="rgba(255,255,255,0.65)"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                      )}
                     </svg>
                   )}
                   <span className="font-ed-mono text-xs tracking-[0.12em] uppercase px-1.5 py-0.5 rounded bg-black/50 text-white/90 border border-white/20">
@@ -1506,31 +1827,37 @@ export function OverheadDeskStage({
       {/* Unified Docked Desk Status & Impact Callout Card (below stage: zero button overlap, zero thumb shift) */}
       <div
         id="desk-status-bar"
-        className="mt-2.5 px-3 py-2 rounded-xl border font-ed-mono text-xs shadow-sm transition-colors"
+        data-smash-mode={smashMode ? 'true' : 'false'}
+        className="relative overflow-hidden mt-2.5 px-3 py-2 rounded-xl border font-ed-mono text-xs shadow-sm transition-colors"
         style={{
           backgroundColor: 'var(--desk-pill-bg)',
-          borderColor: desk.isShattered ? 'var(--accent)' : 'var(--rule)',
+          borderColor: desk.isShattered || smashActive ? 'var(--accent)' : 'var(--rule)',
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
               id="arm-led"
-              className={`w-2 h-2 rounded-full shrink-0 transition-all ${desk.isShattered ? 'dot-pulse' : ''}`}
+              className={`w-2 h-2 rounded-full shrink-0 transition-all ${desk.isShattered || smashActive ? 'dot-pulse' : ''}`}
               style={{
-                backgroundColor: coverOpen || desk.isShattered ? 'var(--accent)' : 'var(--ink3)',
-                boxShadow: coverOpen || desk.isShattered ? '0 0 8px var(--accent)' : 'none',
+                backgroundColor:
+                  coverOpen || desk.isShattered || smashActive ? 'var(--accent)' : 'var(--ink3)',
+                boxShadow:
+                  coverOpen || desk.isShattered || smashActive ? '0 0 8px var(--accent)' : 'none',
               }}
             />
             <span
               id="arm-label"
               className="font-medium leading-snug"
-              style={{ color: coverOpen || desk.isShattered ? 'var(--accent)' : 'var(--ink2)' }}
+              style={{
+                color:
+                  coverOpen || desk.isShattered || smashActive ? 'var(--accent)' : 'var(--ink2)',
+              }}
             >
               {armStatusText}
             </span>
 
-            {localImpacts > 0 && (
+            {(localImpacts > 0 || smashActive) && (
               <span
                 id="local-impacts"
                 className="px-1.5 py-0.5 rounded text-xs font-bold shrink-0"
@@ -1539,7 +1866,9 @@ export function OverheadDeskStage({
                   color: 'var(--accent)',
                 }}
               >
-                {String(localImpacts).padStart(2, '0')}×
+                {smashActive
+                  ? `${String(localImpacts).padStart(2, '0')}/${smashTargetHits}`
+                  : `${String(localImpacts).padStart(2, '0')}×`}
               </span>
             )}
           </div>
@@ -1582,6 +1911,23 @@ export function OverheadDeskStage({
         </div>
 
         <RepeatCallout callout={repeatCallout} />
+
+        {smashActive && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px]"
+            style={{ backgroundColor: 'var(--accent-soft)' }}
+          >
+            <div
+              id="smash-progress-fill"
+              className="h-full transition-[width] duration-100 ease-out"
+              style={{
+                width: `${smashProgressPct}%`,
+                backgroundColor: 'var(--accent)',
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

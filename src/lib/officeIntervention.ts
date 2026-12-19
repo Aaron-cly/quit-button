@@ -1,8 +1,11 @@
 import { SITE_URL } from '../config';
+import { SHATTER_HITS } from './deskPhysics';
 
+export const REASON_MODAL_HITS = SHATTER_HITS;
 export const QUICK_SYNC_PING_HITS = 20;
 export const AUTO_DRAFT_HITS = 40;
 export const CHECK_IN_MODAL_HITS = 60;
+export const SMASH_CHECK_IN_MODAL_HITS = 100;
 
 export type PingUrgency = 'normal' | 'urgent';
 
@@ -22,6 +25,7 @@ export interface CheckInReportInput {
   desksDestroyed: number;
   elapsedMs: number;
   culpritLabel: string | null;
+  smashMode?: boolean;
 }
 
 export interface CheckInReport {
@@ -85,7 +89,9 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
   const subcopy =
     desksDestroyed >= 2
       ? `You broke ${desksDestroyed} desks in one sitting. Close Slack, drink water, and send this card to a friend so they know to check on you.`
-      : 'Sixty slams on a browser button is past catharsis. Send this card to a friend so they know to check on you.';
+      : input.smashMode
+        ? `${sessionImpacts} straight slams with zero interruptions is past catharsis. Send this card to a friend so they know to check on you.`
+        : 'Sixty slams on a browser button is past catharsis. Send this card to a friend so they know to check on you.';
 
   const cardHeadline = `I just slammed The Quit Button ${sessionImpacts} times. Please check on me.`;
   const cardFooterNote =

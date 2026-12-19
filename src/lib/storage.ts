@@ -6,9 +6,10 @@ export interface LocalUserState {
   firstPressDate: string; // YYYY-MM-DD (empty if never pressed)
   pressDays: string[]; // Unique YYYY-MM-DD dates pressed
   totalLocalPresses: number; // Cumulative local impacts
-  hasSentEmail: boolean; // 1-per-device guard for Counter #2
+  hasSentEmail: boolean; // Session-only flag (resets on refresh)
   sentTimestamp?: number;
   soundMuted: boolean;
+  smashMode?: boolean;
   surfacePreference?: SurfaceMode;
   lastFields: {
     bossName: string;
@@ -50,6 +51,7 @@ export function createDefaultLocalState(now = new Date()): LocalUserState {
     totalLocalPresses: 0,
     hasSentEmail: false,
     soundMuted: false,
+    smashMode: false,
     lastFields: {
       bossName: 'Alex',
       yourName: 'Jordan',
@@ -86,9 +88,10 @@ export function loadLocalState(now = new Date()): LocalUserState {
         typeof parsed.totalLocalPresses === 'number' && Number.isFinite(parsed.totalLocalPresses)
           ? Math.max(0, Math.floor(parsed.totalLocalPresses))
           : 0,
-      hasSentEmail: Boolean(parsed.hasSentEmail),
-      sentTimestamp: typeof parsed.sentTimestamp === 'number' ? parsed.sentTimestamp : undefined,
+      hasSentEmail: false,
+      sentTimestamp: undefined,
       soundMuted: Boolean(parsed.soundMuted),
+      smashMode: Boolean(parsed.smashMode),
       surfacePreference,
       lastFields: {
         bossName:
@@ -115,7 +118,10 @@ export function loadLocalState(now = new Date()): LocalUserState {
 export function saveLocalState(state: LocalUserState): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const persisted: Partial<LocalUserState> = { ...state };
+    delete persisted.hasSentEmail;
+    delete persisted.sentTimestamp;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
   } catch {
     // Ignore private-mode / quota errors
   }

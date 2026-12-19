@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { SHATTER_HITS } from '../lib/deskPhysics';
 import {
   AUTO_DRAFT_HITS,
   CHECK_IN_MODAL_HITS,
   QUICK_SYNC_PING_HITS,
+  REASON_MODAL_HITS,
+  SMASH_CHECK_IN_MODAL_HITS,
   buildCheckInReport,
   getOfficePingForImpact,
 } from '../lib/officeIntervention';
@@ -26,10 +29,33 @@ describe('officeIntervention', () => {
     expect(ping?.message).toContain('Quick 15-min Sync');
   });
 
-  it('uses the expected milestone thresholds (20x, 40x, 60x)', () => {
+  it('uses the expected milestone thresholds (10x shatter reason, 20x, 40x, 60x, 100x smash)', () => {
+    expect(REASON_MODAL_HITS).toBe(SHATTER_HITS);
+    expect(REASON_MODAL_HITS).toBe(10);
+    expect(getOfficePingForImpact(REASON_MODAL_HITS)).toBeNull();
     expect(QUICK_SYNC_PING_HITS).toBe(20);
     expect(AUTO_DRAFT_HITS).toBe(40);
     expect(CHECK_IN_MODAL_HITS).toBe(60);
+    expect(SMASH_CHECK_IN_MODAL_HITS).toBe(100);
+    expect(getOfficePingForImpact(SMASH_CHECK_IN_MODAL_HITS)).toBeNull();
+  });
+
+  it('builds a 100x Smash Mode check-in report copy when smashMode is enabled', () => {
+    const report = buildCheckInReport({
+      sessionImpacts: SMASH_CHECK_IN_MODAL_HITS,
+      desksDestroyed: 1,
+      elapsedMs: 12_500,
+      culpritLabel: 'Pointless meeting',
+      smashMode: true,
+    });
+
+    expect(report.sessionImpacts).toBe(100);
+    expect(report.slamsPerSec).toBe('8.0');
+    expect(report.subcopy).toContain('100 straight slams');
+    expect(report.cardHeadline).toContain('100 times');
+    expect(report.shareText).toContain('100 times');
+    expect(report.shareText).toContain('1 desk shattered');
+    expect(report.shareText).toContain('Pointless meeting');
   });
 
   it('builds a 60x check-in report with live stats, culprit fallback, and friend share text', () => {

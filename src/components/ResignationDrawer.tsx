@@ -33,6 +33,7 @@ interface ResignationDrawerProps {
   hasSentEmail: boolean;
   onConfirmSent: () => void;
   autoEscalatedAt40?: boolean;
+  suppressPeek?: boolean;
 }
 
 export function ResignationDrawer({
@@ -55,6 +56,7 @@ export function ResignationDrawer({
   hasSentEmail,
   onConfirmSent,
   autoEscalatedAt40 = false,
+  suppressPeek = false,
 }: ResignationDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -215,7 +217,7 @@ export function ResignationDrawer({
     showCardFeedback('Saved PNG ✓');
   };
 
-  const showPeek = fired && !drawerOpen;
+  const showPeek = fired && !drawerOpen && !suppressPeek;
 
   return (
     <>

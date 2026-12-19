@@ -1,16 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createDefaultLocalState,
   getDefaultLastDay,
   getRepeatCallout,
+  loadLocalState,
   recordLocalPress,
   recordLocalSent,
+  saveLocalState,
 } from '../lib/storage';
 
 describe('localStorage repeat-visit escalation & helpers', () => {
-  it('computes default last day as Today + 14 days', () => {
+  it('defaults smashMode to false and computes default last day as Today + 14 days', () => {
     const base = new Date(2026, 3, 17); // Apr 17, 2026
     expect(getDefaultLastDay(base)).toBe('May 1, 2026');
+    expect(createDefaultLocalState(base).smashMode).toBe(false);
   });
 
   it('follows exact escalation priority rules (1 through 5)', () => {
@@ -78,5 +81,45 @@ describe('localStorage repeat-visit escalation & helpers', () => {
     const callout1 = getRepeatCallout(state, 10);
     expect(callout1?.tone).toBe('good');
     expect(callout1?.message).toBe('Departure logged. Welcome to the other side.');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('resets hasSentEmail and sentTimestamp on refresh while keeping other local state', () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    vi.stubGlobal('window', { localStorage: mockStorage });
+
+    const day1 = new Date(2026, 3, 1);
+    let state = recordLocalPress(createDefaultLocalState(day1), day1);
+    state = recordLocalSent(state, day1);
+    saveLocalState(state);
+
+    const saved = JSON.parse(store.get('quit_button_v1') ?? '{}') as Record<string, unknown>;
+    expect('hasSentEmail' in saved).toBe(false);
+    expect('sentTimestamp' in saved).toBe(false);
+
+    // Even if an older stored payload already contains hasSentEmail: true, refresh resets it
+    store.set(
+      'quit_button_v1',
+      JSON.stringify({
+        ...saved,
+        hasSentEmail: true,
+        sentTimestamp: day1.getTime(),
+      }),
+    );
+
+    const reloaded = loadLocalState(new Date(2026, 3, 2));
+    expect(reloaded.hasSentEmail).toBe(false);
+    expect(reloaded.sentTimestamp).toBeUndefined();
+    expect(reloaded.pressDays).toEqual(['2026-04-01']);
+    expect(reloaded.totalLocalPresses).toBe(1);
   });
 });

@@ -1,4 +1,6 @@
 export const SHATTER_HITS = 10;
+export const BUTTON_WEAR_START_HITS = SHATTER_HITS;
+export const MAX_BUTTON_WEAR_HITS = 100;
 
 export type DeskDamageStage =
   | 'intact'
@@ -129,6 +131,88 @@ export interface DeskVisualState {
   };
   /** Status pill telemetry text when cover is open */
   statusLabel: string | null;
+}
+
+export interface ButtonScuff {
+  id: string;
+  minHits: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+  kind: 'scratch' | 'smudge';
+}
+
+export interface ButtonCrack {
+  id: string;
+  minHits: number;
+  d: string;
+  width: number;
+  /** True for deep central fissures that leak inner red-orange LED glow */
+  glows: boolean;
+}
+
+export interface ButtonRimChip {
+  id: string;
+  minHits: number;
+  points: string;
+}
+
+export interface ButtonLabelChip {
+  id: string;
+  minHits: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate: number;
+}
+
+export interface HousingScar {
+  id: string;
+  minHits: number;
+  kind: 'ding' | 'crack' | 'coffee';
+  d?: string;
+  cx?: number;
+  cy?: number;
+  r?: number;
+  width?: number;
+}
+
+export interface ButtonWearState {
+  hits: number;
+  /** Smooth 0..1 front-loaded wear progression across hits 0..100 */
+  wearLevel: number;
+  /** Linear 0..1 ratio across hits 0..100 */
+  linearWear: number;
+  /** Permanent spring sag in px (0 -> 5.2) */
+  depressPx: number;
+  /** Height shaved off the 3D red skirt shadow in px (0 -> 4.6) */
+  lipLossPx: number;
+  /** Subtle permanent tilt of the cap face in deg */
+  capTiltDeg: number;
+  /** CSS filter factors for dulling/scuffing the factory red gloss */
+  capBrightness: number;
+  capSaturate: number;
+  /** Specular glossy highlight opacity (1 -> 0.14) */
+  glossOpacity: number;
+  /** Matte worn-center smudge/scorch opacity (0 -> 0.56) */
+  scorchOpacity: number;
+  /** Warm inner LED glow leaking through cracks (0 -> 0.92) */
+  crackGlowOpacity: number;
+  /** Distressed silkscreen lettering transforms */
+  labelOpacity: number;
+  labelShiftX: number;
+  labelShiftY: number;
+  labelTiltDeg: number;
+  /** Outer graphite housing scuff/grime halo opacity */
+  housingDirtOpacity: number;
+  /** Whether the internal backlight LED starts flickering from trauma */
+  ledFlickering: boolean;
+  /** Current impact strike coordinates inside 120x120 button SVG space */
+  strikeX: number;
+  strikeY: number;
 }
 
 /** Button impact epicenter in 460x420 viewBox */
@@ -643,6 +727,148 @@ export function getSoilCrumbOffset(index: number, rawHits: number): { x: number;
   };
 }
 
+/** Progressive fine surface scratches & subtle matte scuff rings in 120x120 dome space (starts > 10x) */
+export const BUTTON_SCUFFS: readonly ButtonScuff[] = [
+  { id: 'bs-1', minHits: 11, x1: 42, y1: 40, x2: 56, y2: 47, width: 0.9, kind: 'scratch' },
+  { id: 'bs-2', minHits: 13, x1: 74, y1: 37, x2: 61, y2: 48, width: 0.85, kind: 'scratch' },
+  { id: 'bs-3', minHits: 16, x1: 34, y1: 68, x2: 50, y2: 61, width: 0.9, kind: 'scratch' },
+  { id: 'bs-4', minHits: 19, x1: 64, y1: 75, x2: 81, y2: 66, width: 0.95, kind: 'scratch' },
+  { id: 'bs-5', minHits: 22, x1: 46, y1: 27, x2: 65, y2: 31, width: 0.8, kind: 'scratch' },
+  { id: 'bs-6', minHits: 26, x1: 60, y1: 60, x2: 60, y2: 60, width: 20, kind: 'smudge' },
+  { id: 'bs-7', minHits: 30, x1: 42, y1: 78, x2: 54, y2: 88, width: 0.95, kind: 'scratch' },
+  { id: 'bs-8', minHits: 35, x1: 26, y1: 49, x2: 40, y2: 56, width: 0.9, kind: 'scratch' },
+  { id: 'bs-9', minHits: 40, x1: 80, y1: 45, x2: 93, y2: 53, width: 0.9, kind: 'scratch' },
+  { id: 'bs-10', minHits: 46, x1: 29, y1: 79, x2: 45, y2: 73, width: 1.0, kind: 'scratch' },
+  { id: 'bs-11', minHits: 52, x1: 71, y1: 24, x2: 82, y2: 36, width: 0.85, kind: 'scratch' },
+  { id: 'bs-12', minHits: 58, x1: 35, y1: 30, x2: 43, y2: 42, width: 0.95, kind: 'scratch' },
+  { id: 'bs-13', minHits: 64, x1: 69, y1: 82, x2: 83, y2: 75, width: 1.0, kind: 'scratch' },
+  { id: 'bs-14', minHits: 71, x1: 22, y1: 58, x2: 36, y2: 62, width: 0.9, kind: 'scratch' },
+  { id: 'bs-15', minHits: 78, x1: 74, y1: 57, x2: 94, y2: 46, width: 0.95, kind: 'scratch' },
+  { id: 'bs-16', minHits: 84, x1: 42, y1: 92, x2: 60, y2: 95, width: 1.0, kind: 'scratch' },
+  { id: 'bs-17', minHits: 90, x1: 56, y1: 19, x2: 72, y2: 26, width: 0.9, kind: 'scratch' },
+  { id: 'bs-18', minHits: 96, x1: 84, y1: 68, x2: 72, y2: 84, width: 1.05, kind: 'scratch' },
+] as const;
+
+/** Progressive razor-thin hairline crazing & fractures in 120x120 dome space (starts > 10x) */
+export const BUTTON_CRACKS: readonly ButtonCrack[] = [
+  { id: 'bc-1', minHits: 12, d: 'M58 44 L53 35 L56 26', width: 0.7, glows: false },
+  { id: 'bc-2', minHits: 15, d: 'M65 73 L72 82 L70 93', width: 0.75, glows: false },
+  { id: 'bc-3', minHits: 19, d: 'M39 55 L26 49 L14 54', width: 0.8, glows: true },
+  { id: 'bc-4', minHits: 24, d: 'M81 51 L94 45 L108 50', width: 0.85, glows: true },
+  { id: 'bc-5', minHits: 29, d: 'M56 26 L46 15 L47 4', width: 0.85, glows: false },
+  { id: 'bc-6', minHits: 35, d: 'M46 74 L35 86 L24 94', width: 0.9, glows: true },
+  { id: 'bc-7', minHits: 42, d: 'M74 37 L88 26 L99 20', width: 0.95, glows: true },
+  { id: 'bc-8', minHits: 50, d: 'M53 35 L39 29 L27 18', width: 1.0, glows: true },
+  { id: 'bc-9', minHits: 58, d: 'M70 93 L77 105 L75 117', width: 1.05, glows: true },
+  { id: 'bc-10', minHits: 66, d: 'M26 49 L19 36 L8 31', width: 1.05, glows: true },
+  { id: 'bc-11', minHits: 74, d: 'M94 45 L103 61 L115 68', width: 1.1, glows: true },
+  { id: 'bc-12', minHits: 84, d: 'M35 86 L46 99 L44 114', width: 1.15, glows: true },
+  { id: 'bc-13', minHits: 94, d: 'M72 82 L88 86 L104 82', width: 1.2, glows: true },
+] as const;
+
+/** Slim chipped bites flush against the outer r=60 circular rim (starts > 10x) */
+export const BUTTON_RIM_CHIPS: readonly ButtonRimChip[] = [
+  { id: 'rc-1', minHits: 16, points: '86,2 98,10 92,15 84,8' },
+  { id: 'rc-2', minHits: 27, points: '0,54 0,66 5,62 5,58' },
+  { id: 'rc-3', minHits: 38, points: '120,54 120,66 115,62 115,58' },
+  { id: 'rc-4', minHits: 50, points: '13,98 22,107 24,101 18,95' },
+  { id: 'rc-5', minHits: 62, points: '98,106 107,97 101,95 95,101' },
+  { id: 'rc-6', minHits: 74, points: '54,0 66,0 62,5 58,5' },
+  { id: 'rc-7', minHits: 85, points: '55,120 67,120 64,115 58,115' },
+  { id: 'rc-8', minHits: 95, points: '14,22 22,13 24,19 18,24' },
+] as const;
+
+/** Tiny bright-red flecks that chip away at the white QUIT / EJECT silkscreen (starts > 10x) */
+export const BUTTON_LABEL_CHIPS: readonly ButtonLabelChip[] = [
+  { id: 'lc-1', minHits: 15, x: 47, y: 69, w: 3.0, h: 1.8, rotate: -18 },
+  { id: 'lc-2', minHits: 21, x: 64, y: 47, w: 2.6, h: 3.4, rotate: 24 },
+  { id: 'lc-3', minHits: 31, x: 36, y: 50, w: 3.0, h: 2.2, rotate: -12 },
+  { id: 'lc-4', minHits: 41, x: 75, y: 53, w: 3.2, h: 2.0, rotate: 32 },
+  { id: 'lc-5', minHits: 53, x: 56, y: 71, w: 3.2, h: 1.8, rotate: 14 },
+  { id: 'lc-6', minHits: 65, x: 49, y: 46, w: 3.4, h: 2.2, rotate: -26 },
+  { id: 'lc-7', minHits: 79, x: 68, y: 56, w: 3.6, h: 2.4, rotate: 16 },
+  { id: 'lc-8', minHits: 92, x: 39, y: 56, w: 3.2, h: 2.0, rotate: 28 },
+] as const;
+
+/** Subtle outer graphite button housing scrapes, coffee flecks & hairline cracks (starts > 10x) */
+export const HOUSING_SCARS: readonly HousingScar[] = [
+  { id: 'hs-1', minHits: 13, kind: 'coffee', cx: 18, cy: 112, r: 2.8 },
+  { id: 'hs-2', minHits: 18, kind: 'ding', d: 'M12 19 L25 11', width: 1.0 },
+  { id: 'hs-3', minHits: 26, kind: 'coffee', cx: 26, cy: 132, r: 3.4 },
+  { id: 'hs-4', minHits: 34, kind: 'ding', d: 'M134 12 L147 22', width: 1.1 },
+  { id: 'hs-5', minHits: 44, kind: 'crack', d: 'M128 148 L120 134 L123 124', width: 1.25 },
+  { id: 'hs-6', minHits: 56, kind: 'crack', d: 'M8 62 L21 67 L18 76', width: 1.2 },
+  { id: 'hs-7', minHits: 68, kind: 'ding', d: 'M146 118 L138 134', width: 1.15 },
+  { id: 'hs-8', minHits: 80, kind: 'crack', d: 'M86 4 L80 14 L84 22', width: 1.3 },
+  { id: 'hs-9', minHits: 94, kind: 'crack', d: 'M32 156 L40 142 L35 132', width: 1.35 },
+] as const;
+
+/**
+ * Deterministic wear & tear physics for the QUIT button cap, silkscreen label,
+ * return spring, and outer housing. Button stays pristine and vibrant red
+ * through hit 10x, then wears progressively across hits 11..100+ while keeping
+ * its signature bright vermilion punch.
+ */
+export function computeButtonWearState(rawHits: number, impactSeq = 0): ButtonWearState {
+  const hits = Math.max(0, Math.floor(rawHits));
+  const wearHits = Math.max(0, hits - BUTTON_WEAR_START_HITS);
+  const maxSpan = Math.max(1, MAX_BUTTON_WEAR_HITS - BUTTON_WEAR_START_HITS);
+  const linearWear = clamp(wearHits / maxSpan, 0, 1);
+  const wearLevel =
+    wearHits === 0 ? 0 : clamp(Math.log1p(wearHits) / Math.log1p(maxSpan), 0, 1);
+
+  const depressPx = wearHits === 0 ? 0 : +(wearLevel * 4.4).toFixed(2);
+  const lipLossPx = wearHits === 0 ? 0 : +(wearLevel * 3.8).toFixed(2);
+
+  // Subtle bounded tilt only after wear begins (> 10x)
+  const capTiltDeg =
+    wearHits === 0 ? 0 : +(rubbleWave(wearHits, 55) * (0.35 + wearLevel * 1.65)).toFixed(2);
+  const labelShiftX =
+    wearHits === 0 ? 0 : +(rubbleWave(wearHits, 61) * (0.4 + wearLevel * 1.8)).toFixed(2);
+  const labelShiftY =
+    wearHits === 0 ? 0 : +(rubbleWave(wearHits, 67) * (0.35 + wearLevel * 1.4)).toFixed(2);
+  const labelTiltDeg =
+    wearHits === 0 ? 0 : +(rubbleWave(wearHits, 71) * (0.6 + wearLevel * 3.4)).toFixed(2);
+
+  // Keep the red vivid and punchy even at 100x (minimal dimming, retained gloss)
+  const capBrightness = +(1 - wearLevel * 0.06).toFixed(3);
+  const capSaturate = +(1 - wearLevel * 0.04).toFixed(3);
+  const glossOpacity = +(1 - wearLevel * 0.44).toFixed(3);
+  const scorchOpacity = wearHits === 0 ? 0 : +(0.03 + wearLevel * 0.15).toFixed(3);
+  const crackGlowOpacity =
+    hits < 19 ? 0 : +(clamp((hits - 18) / 72, 0, 1) * 0.48).toFixed(3);
+  const labelOpacity = +(1 - wearLevel * 0.2).toFixed(3);
+  const housingDirtOpacity = wearHits === 0 ? 0 : +(0.04 + wearLevel * 0.22).toFixed(3);
+
+  // Per-click strike point inside 120x120 button SVG space for fresh slap imprint ring
+  const strikeAngle = (impactSeq * 2.39996 + hits * 0.61) % (Math.PI * 2);
+  const strikeDist = impactSeq === 0 ? 0 : 8 + ((impactSeq * 13) % 24);
+  const strikeX = +(60 + Math.cos(strikeAngle) * strikeDist).toFixed(1);
+  const strikeY = +(60 + Math.sin(strikeAngle) * strikeDist).toFixed(1);
+
+  return {
+    hits,
+    wearLevel: +wearLevel.toFixed(4),
+    linearWear: +linearWear.toFixed(4),
+    depressPx,
+    lipLossPx,
+    capTiltDeg,
+    capBrightness,
+    capSaturate,
+    glossOpacity,
+    scorchOpacity,
+    crackGlowOpacity,
+    labelOpacity,
+    labelShiftX,
+    labelShiftY,
+    labelTiltDeg,
+    housingDirtOpacity,
+    ledFlickering: hits >= 60,
+    strikeX,
+    strikeY,
+  };
+}
+
 /** Compute world transform for a loose succulent leaf, including post-shatter scatter */
 export function getLooseLeafTransform(
   leaf: LooseLeaf,
@@ -786,7 +1012,7 @@ export function computeDeskVisualState(rawHits: number): DeskVisualState {
     isShattered ? -3 + buttonRubble.x : hitJitter(clamped, 20) * 0.4,
     isShattered ? 6 + buttonRubble.y : 0,
     isShattered ? -4.2 + buttonRubble.rotate : hits >= 8 ? -1.4 : 0,
-    isShattered ? 0.96 : 1,
+    1,
   );
 
   let statusLabel: string | null = null;

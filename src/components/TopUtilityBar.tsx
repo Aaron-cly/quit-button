@@ -5,6 +5,8 @@ interface TopUtilityBarProps {
   onToggleSound: () => void;
   surface: SurfaceMode;
   onToggleSurface: () => void;
+  smashMode: boolean;
+  onToggleSmashMode: () => void;
 }
 
 export function TopUtilityBar({
@@ -12,6 +14,8 @@ export function TopUtilityBar({
   onToggleSound,
   surface,
   onToggleSurface,
+  smashMode,
+  onToggleSmashMode,
 }: TopUtilityBarProps) {
   const isDark = surface === 'dark';
 
@@ -25,9 +29,55 @@ export function TopUtilityBar({
         }}
       >
         <button
+          id="smash-mode-toggle"
+          type="button"
+          onClick={onToggleSmashMode}
+          className="inline-flex items-center gap-1.5 font-ed-mono text-[11px] tracking-wide px-2.5 py-1.5 rounded-full cursor-pointer whitespace-nowrap transition hover:opacity-90 active:scale-95"
+          style={{
+            backgroundColor: smashMode ? 'var(--accent)' : 'transparent',
+            color: smashMode ? '#ffffff' : 'var(--ink2)',
+            fontWeight: smashMode ? 700 : 400,
+          }}
+          aria-pressed={smashMode}
+          aria-label={
+            smashMode
+              ? 'Disable smash mode (currently no popups until 100 slams)'
+              : 'Enable smash mode (no popups until 100 slams)'
+          }
+          title={
+            smashMode
+              ? 'Smash mode ON — no popups until 100 slams'
+              : 'Smash mode: no popups until 100 slams'
+          }
+        >
+          <svg
+            viewBox="0 0 16 16"
+            className="w-3.5 h-3.5 shrink-0"
+            fill={smashMode ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9.2 1.5 3.5 9h4l-.7 5.5L12.5 7h-4l.7-5.5Z" />
+          </svg>
+          <span>SMASH</span>
+        </button>
+
+        <span
+          className="w-px h-3.5 shrink-0 transition-opacity"
+          style={{
+            backgroundColor: 'var(--rule)',
+            opacity: smashMode ? 0 : 1,
+          }}
+          aria-hidden="true"
+        />
+
+        <button
           type="button"
           onClick={onToggleSurface}
-          className="inline-flex items-center gap-1.5 font-ed-mono text-[11px] tracking-wide px-2.5 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+          className="inline-flex items-center gap-1.5 font-ed-mono text-[11px] tracking-wide px-2.5 py-1.5 rounded-full cursor-pointer whitespace-nowrap transition hover:opacity-85"
           style={{
             color: 'var(--ink2)',
           }}
@@ -74,7 +124,7 @@ export function TopUtilityBar({
         <button
           type="button"
           onClick={onToggleSound}
-          className="inline-flex items-center gap-1.5 font-ed-mono text-[11px] tracking-wide px-2.5 py-1 rounded-full cursor-pointer transition hover:opacity-85"
+          className="inline-flex items-center gap-1.5 font-ed-mono text-[11px] tracking-wide px-2.5 py-1.5 rounded-full cursor-pointer whitespace-nowrap transition hover:opacity-85"
           style={{
             color: soundMuted ? 'var(--ink3)' : 'var(--ink2)',
           }}

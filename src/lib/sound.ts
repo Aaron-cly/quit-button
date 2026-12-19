@@ -298,6 +298,13 @@ class SoundEngine {
     this.playTone('triangle', 783.99, 783.99, 0.36, 0.2, 0.1);
   }
 
+  /** Desk-shatter reason prompt (10x milestone): dry, restrained two-note cue */
+  playReasonPrompt(): void {
+    this.vibrate([16, 28, 16]);
+    this.playTone('triangle', 523.25, 493.88, 0.11, 0.09, 0);
+    this.playTone('triangle', 392, 392, 0.16, 0.09, 0.095);
+  }
+
   /** Fake Office Calendar / Chat Ping (20x milestone): crisp two-note notification pop */
   playOfficePing(): void {
     this.vibrate([18, 35, 18]);

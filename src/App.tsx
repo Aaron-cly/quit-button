@@ -6,6 +6,7 @@ import { EnvelopeRevealOverlay } from './components/EnvelopeRevealOverlay';
 import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
+import { ReasonModal } from './components/ReasonModal';
 import { ResignationDrawer } from './components/ResignationDrawer';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
@@ -17,6 +18,8 @@ import type { EnvelopeOrigin } from './lib/envelopeSequence';
 import {
   AUTO_DRAFT_HITS,
   CHECK_IN_MODAL_HITS,
+  REASON_MODAL_HITS,
+  SMASH_CHECK_IN_MODAL_HITS,
   type OfficePing,
   buildCheckInReport,
   getOfficePingForImpact,
@@ -63,7 +66,8 @@ export function App() {
   const [desksDestroyed, setDesksDestroyed] = useState(0);
   const [impactSeq, setImpactSeq] = useState(0);
 
-  // Hidden high-click escalation state (20x ping, 40x button break + envelope reveal, 60x check-in card)
+  // Escalation state (10x reason modal, 20x ping, 40x button break + envelope reveal, 60x check-in card)
+  const [reasonModalOpen, setReasonModalOpen] = useState(false);
   const [activePings, setActivePings] = useState<OfficePing[]>([]);
   const [autoEscalatedAt40, setAutoEscalatedAt40] = useState(false);
   const [buttonBroken, setButtonBroken] = useState(false);
@@ -71,6 +75,7 @@ export function App() {
   const [envelopeRevealOpen, setEnvelopeRevealOpen] = useState(false);
   const [envelopeOrigin, setEnvelopeOrigin] = useState<EnvelopeOrigin | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInFromSmash, setCheckInFromSmash] = useState(false);
   const [checkInElapsedMs, setCheckInElapsedMs] = useState(1000);
 
   // Resignation draft controls
@@ -81,12 +86,31 @@ export function App() {
   const lastGlobalPressAtRef = useRef<number>(0);
   const sessionImpactsRef = useRef<number>(0);
   const firstImpactAtRef = useRef<number | null>(null);
+  const reasonModalTriggeredRef = useRef<boolean>(false);
+  const reasonModalTimerRef = useRef<number | null>(null);
   const autoDraftTriggeredRef = useRef<boolean>(false);
   const checkInTriggeredRef = useRef<boolean>(false);
+  const smashCheckInTriggeredRef = useRef<boolean>(false);
+  const smashModeRef = useRef<boolean>(Boolean(localState.smashMode));
+  const drawerOpenRef = useRef<boolean>(false);
+  const envelopeRevealOpenRef = useRef<boolean>(false);
+  const checkInOpenRef = useRef<boolean>(false);
   const pingTimersRef = useRef<Map<string, number>>(new Map());
   const milestoneTimerRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+    envelopeRevealOpenRef.current = envelopeRevealOpen;
+    checkInOpenRef.current = checkInOpen;
+  }, [drawerOpen, envelopeRevealOpen, checkInOpen]);
+
   const surface: SurfaceMode = localState.surfacePreference ?? 'dark';
+  const smashMode = Boolean(localState.smashMode);
+  const suppressPeek = smashMode && sessionImpacts < SMASH_CHECK_IN_MODAL_HITS;
+
+  useEffect(() => {
+    smashModeRef.current = smashMode;
+  }, [smashMode]);
 
   // Persist local state changes
   useEffect(() => {
@@ -126,6 +150,9 @@ export function App() {
         window.clearTimeout(timerId);
       }
       pingTimers.clear();
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+      }
       if (milestoneTimerRef.current !== null) {
         window.clearTimeout(milestoneTimerRef.current);
       }
@@ -147,8 +174,9 @@ export function App() {
         desksDestroyed,
         elapsedMs: checkInElapsedMs,
         culpritLabel: getCulpritLabel(culprit),
+        smashMode: checkInFromSmash,
       }),
-    [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit],
+    [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit, checkInFromSmash],
   );
 
   const letter = useMemo(
@@ -210,6 +238,30 @@ export function App() {
     setActivePings([]);
   }, []);
 
+  const handleToggleSmashMode = useCallback(() => {
+    const nextSmashMode = !smashModeRef.current;
+    smashModeRef.current = nextSmashMode;
+    soundEngine.playChipToggle(nextSmashMode);
+
+    if (nextSmashMode && sessionImpactsRef.current < SMASH_CHECK_IN_MODAL_HITS) {
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
+      setReasonModalOpen(false);
+      clearAllPings();
+    }
+
+    setLocalState((prev) => ({
+      ...prev,
+      smashMode: nextSmashMode,
+    }));
+  }, [clearAllPings]);
+
   const handleDismissPing = useCallback((id: string) => {
     const timerId = pingTimersRef.current.get(id);
     if (timerId !== undefined) {
@@ -220,6 +272,8 @@ export function App() {
   }, []);
 
   const handlePressQuit = useCallback(() => {
+    if (checkInOpenRef.current) return;
+
     const now = Date.now();
     if (firstImpactAtRef.current === null) {
       firstImpactAtRef.current = now;
@@ -243,8 +297,39 @@ export function App() {
       setFired(true);
     }
 
-    // 20x milestone: Fake HR Quick Sync calendar ping
-    const triggeredPing = getOfficePingForImpact(nextSessionImpacts);
+    // Normal mode 10x milestone: After the desk shatter animation settles, prompt for a reason to quit
+    if (
+      !smashModeRef.current &&
+      nextSessionImpacts === REASON_MODAL_HITS &&
+      !reasonModalTriggeredRef.current
+    ) {
+      reasonModalTriggeredRef.current = true;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const delayMs = prefersReducedMotion ? 220 : 650;
+
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+      }
+      reasonModalTimerRef.current = window.setTimeout(() => {
+        reasonModalTimerRef.current = null;
+        if (
+          smashModeRef.current ||
+          drawerOpenRef.current ||
+          envelopeRevealOpenRef.current ||
+          checkInOpenRef.current
+        ) {
+          return;
+        }
+        soundEngine.playReasonPrompt();
+        setReasonModalOpen(true);
+      }, delayMs);
+    }
+
+    // Normal mode 20x milestone: Fake HR Quick Sync calendar ping
+    const triggeredPing = smashModeRef.current ? null : getOfficePingForImpact(nextSessionImpacts);
     if (triggeredPing) {
       soundEngine.playOfficePing();
       setActivePings((prev) => {
@@ -262,9 +347,18 @@ export function App() {
       pingTimersRef.current.set(triggeredPing.id, timeoutId);
     }
 
-    // 40x milestone: Break the QUIT button open, eject sealed envelope, open Level 4 letter -> Drawer
-    if (nextSessionImpacts === AUTO_DRAFT_HITS && !autoDraftTriggeredRef.current) {
+    // Normal mode 40x milestone: Break the QUIT button open, eject sealed envelope, open Level 4 letter -> Drawer
+    if (
+      !smashModeRef.current &&
+      nextSessionImpacts === AUTO_DRAFT_HITS &&
+      !autoDraftTriggeredRef.current
+    ) {
       autoDraftTriggeredRef.current = true;
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
+      setReasonModalOpen(false);
       clearAllPings();
       setSpice(4);
       setAutoEscalatedAt40(true);
@@ -302,19 +396,52 @@ export function App() {
       }
     }
 
-    // 60x milestone: Open "Bro, you should talk to someone." + Friend Share Card modal
-    if (nextSessionImpacts === CHECK_IN_MODAL_HITS && !checkInTriggeredRef.current) {
+    // Normal mode 60x milestone: Open "Bro, you should talk to someone." + Friend Share Card modal immediately
+    if (
+      !smashModeRef.current &&
+      nextSessionImpacts === CHECK_IN_MODAL_HITS &&
+      !checkInTriggeredRef.current
+    ) {
       checkInTriggeredRef.current = true;
-      clearAllPings();
-      setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
-      soundEngine.playCheckInChime();
+      checkInOpenRef.current = true;
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
       if (milestoneTimerRef.current !== null) {
         window.clearTimeout(milestoneTimerRef.current);
-      }
-      milestoneTimerRef.current = window.setTimeout(() => {
         milestoneTimerRef.current = null;
-        setCheckInOpen(true);
-      }, 220);
+      }
+      setReasonModalOpen(false);
+      clearAllPings();
+      setCheckInFromSmash(false);
+      setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
+      soundEngine.playCheckInChime();
+      setCheckInOpen(true);
+    }
+
+    // Smash mode 100x milestone: Silent until 100x, then pop the Friend Share Card modal immediately
+    if (
+      smashModeRef.current &&
+      nextSessionImpacts === SMASH_CHECK_IN_MODAL_HITS &&
+      !smashCheckInTriggeredRef.current
+    ) {
+      smashCheckInTriggeredRef.current = true;
+      checkInOpenRef.current = true;
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
+      setReasonModalOpen(false);
+      clearAllPings();
+      setCheckInFromSmash(true);
+      setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
+      soundEngine.playCheckInChime();
+      setCheckInOpen(true);
     }
 
     if (now - lastGlobalPressAtRef.current >= PRESS_SOCKET_COOLDOWN_MS) {
@@ -346,13 +473,20 @@ export function App() {
     setEnvelopeRevealOpen(false);
   }, []);
 
+  const handleCloseCheckIn = useCallback(() => {
+    checkInOpenRef.current = false;
+    setCheckInOpen(false);
+  }, []);
+
   const handleOpenUnhingedFromCheckIn = useCallback(() => {
+    checkInOpenRef.current = false;
     setCheckInOpen(false);
     setSpice(4);
     setDrawerOpen(true);
   }, []);
 
   const handleResetDeskFromCheckIn = useCallback(() => {
+    checkInOpenRef.current = false;
     setCheckInOpen(false);
     handleResetDesk();
   }, [handleResetDesk]);
@@ -416,6 +550,8 @@ export function App() {
             onToggleSound={handleToggleSound}
             surface={surface}
             onToggleSurface={handleToggleSurface}
+            smashMode={smashMode}
+            onToggleSmashMode={handleToggleSmashMode}
           />
 
           <div className="relative z-10 px-5 sm:px-8 pt-2.5 sm:pt-3 pb-6 sm:pb-8">
@@ -458,6 +594,8 @@ export function App() {
                 localImpacts={sessionImpacts}
                 deskHits={deskHits}
                 impactSeq={impactSeq}
+                smashMode={smashMode}
+                smashTargetHits={SMASH_CHECK_IN_MODAL_HITS}
                 buttonBroken={buttonBroken}
                 buttonBurstSeq={buttonBurstSeq}
                 repeatCallout={repeatCallout}
@@ -499,13 +637,20 @@ export function App() {
         </footer>
       </div>
 
-      {fired && !drawerOpen && <div id="peek-spacer" className="h-14 shrink-0" aria-hidden="true" />}
+      {fired && !drawerOpen && !suppressPeek && (
+        <div id="peek-spacer" className="h-14 shrink-0" aria-hidden="true" />
+      )}
 
       {/* Peekable Bottom Sheet + View 2 Drawer + View 3 4:5 Share Card Modal */}
       <ResignationDrawer
         fired={fired}
         drawerOpen={drawerOpen}
         onOpenDrawer={() => {
+          if (reasonModalTimerRef.current !== null) {
+            window.clearTimeout(reasonModalTimerRef.current);
+            reasonModalTimerRef.current = null;
+          }
+          setReasonModalOpen(false);
           clearAllPings();
           setDrawerOpen(true);
         }}
@@ -525,6 +670,15 @@ export function App() {
         hasSentEmail={localState.hasSentEmail}
         onConfirmSent={handleConfirmSent}
         autoEscalatedAt40={autoEscalatedAt40}
+        suppressPeek={suppressPeek}
+      />
+
+      {/* 10x Desk-Shatter Reason Selector Modal */}
+      <ReasonModal
+        open={reasonModalOpen}
+        selectedCulprit={culprit}
+        onSelectCulprit={handleSelectCulprit}
+        onClose={() => setReasonModalOpen(false)}
       />
 
       {/* Hidden 20x Fake Office Calendar Ping */}
@@ -541,12 +695,13 @@ export function App() {
         onSkip={handleEnvelopeSkip}
       />
 
-      {/* Hidden 60x "Bro, you should talk to someone." + Friend Share Card Modal */}
+      {/* Hidden 60x / Smash 100x "Bro, you should talk to someone." + Friend Share Card Modal */}
       <CheckInModal
         open={checkInOpen}
         report={checkInReport}
         isDeskShattered={deskHits >= SHATTER_HITS}
-        onClose={() => setCheckInOpen(false)}
+        smashMode={checkInFromSmash}
+        onClose={handleCloseCheckIn}
         onOpenUnhingedDraft={handleOpenUnhingedFromCheckIn}
         onResetDesk={handleResetDeskFromCheckIn}
       />

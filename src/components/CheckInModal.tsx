@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { CheckInReport } from '../lib/officeIntervention';
 import {
   copyCardBlobToClipboard,
@@ -8,10 +8,14 @@ import {
 } from '../lib/shareCard';
 import { soundEngine } from '../lib/sound';
 
+/** Brief guard window so rapid mashing across slam #60 / #100 doesn't dismiss or tap actions */
+const CHECK_IN_ARM_DELAY_MS = 650;
+
 interface CheckInModalProps {
   open: boolean;
   report: CheckInReport;
   isDeskShattered: boolean;
+  smashMode?: boolean;
   onClose: () => void;
   onOpenUnhingedDraft: () => void;
   onResetDesk: () => void;
@@ -21,6 +25,7 @@ export function CheckInModal({
   open,
   report,
   isDeskShattered,
+  smashMode = false,
   onClose,
   onOpenUnhingedDraft,
   onResetDesk,
@@ -28,7 +33,10 @@ export function CheckInModal({
   const feedbackTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const copyImgTimerRef = useRef<number | null>(null);
+  const armTimerRef = useRef<number | null>(null);
+  const armedRef = useRef(false);
 
+  const [armed, setArmed] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
@@ -40,6 +48,7 @@ export function CheckInModal({
       if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
+      if (armTimerRef.current !== null) window.clearTimeout(armTimerRef.current);
     };
   }, []);
 
@@ -85,14 +94,44 @@ export function CheckInModal({
   ]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (armTimerRef.current !== null) {
+        window.clearTimeout(armTimerRef.current);
+        armTimerRef.current = null;
+      }
+      armedRef.current = false;
+      setArmed(false);
+      return;
+    }
+
+    armedRef.current = false;
+    setArmed(false);
+    armTimerRef.current = window.setTimeout(() => {
+      armTimerRef.current = null;
+      armedRef.current = true;
+      setArmed(true);
+    }, CHECK_IN_ARM_DELAY_MS);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!armedRef.current) return;
         onClose();
+        return;
+      }
+      if (!armedRef.current && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (armTimerRef.current !== null) {
+        window.clearTimeout(armTimerRef.current);
+        armTimerRef.current = null;
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -106,7 +145,7 @@ export function CheckInModal({
   const cardFilename = `the-quit-button-sos-${report.sessionImpacts}x.png`;
 
   const handleShareCard = async () => {
-    if (!cardBlob) return;
+    if (!armedRef.current || !cardBlob) return;
     soundEngine.playCopyClick();
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
@@ -125,7 +164,7 @@ export function CheckInModal({
   };
 
   const handleCopyImage = async () => {
-    if (!cardBlob) return;
+    if (!armedRef.current || !cardBlob) return;
     soundEngine.playCopyClick();
     const outcome = await copyCardBlobToClipboard(cardBlob);
     if (outcome === 'copied') {
@@ -139,13 +178,14 @@ export function CheckInModal({
   };
 
   const handleDownloadCard = () => {
-    if (!cardBlob) return;
+    if (!armedRef.current || !cardBlob) return;
     soundEngine.playCopyClick();
     downloadCardBlob(cardBlob, cardFilename);
     setTemporaryFeedback('Saved PNG — drop it in the group chat ✓');
   };
 
   const handleCopyText = async () => {
+    if (!armedRef.current) return;
     soundEngine.playCopyClick();
     try {
       await navigator.clipboard.writeText(report.shareText);
@@ -168,20 +208,26 @@ export function CheckInModal({
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
   };
 
+  const guardBarStyle = {
+    backgroundColor: 'var(--accent)',
+    '--guard-dur': `${CHECK_IN_ARM_DELAY_MS}ms`,
+  } as CSSProperties;
+
   return (
     <div
       id="checkin-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="checkin-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/75 backdrop-blur-xs"
+      aria-busy={!armed}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/75 backdrop-blur-xs touch-manipulation"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (armedRef.current && e.target === e.currentTarget) onClose();
       }}
     >
       <div
         id="checkin-modal"
-        className="checkin-modal-enter w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl my-auto"
+        className="checkin-modal-enter relative overflow-hidden w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl my-auto"
         style={{
           backgroundColor: 'var(--card)',
           borderColor: 'var(--rule)',
@@ -189,6 +235,14 @@ export function CheckInModal({
           boxShadow: '0 24px 64px -16px rgba(0, 0, 0, 0.78)',
         }}
       >
+        {!armed && (
+          <div
+            aria-hidden="true"
+            className="reason-guard-bar pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+            style={guardBarStyle}
+          />
+        )}
+
         {/* Top Eyebrow + Close */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -201,15 +255,20 @@ export function CheckInModal({
               className="font-ed-mono text-[11px] font-bold tracking-widest uppercase"
               style={{ color: 'var(--accent)' }}
             >
-              WELLNESS CHECK // {report.sessionImpacts} IMPACTS
+              {smashMode ? 'SMASH COMPLETE' : 'WELLNESS CHECK'} // {report.sessionImpacts} IMPACTS
             </span>
           </div>
           <button
             id="checkin-close-x"
             type="button"
-            onClick={onClose}
+            aria-disabled={!armed}
+            onClick={() => {
+              if (armedRef.current) onClose();
+            }}
             aria-label="Close wellness check-in"
-            className="w-7 h-7 rounded-lg border flex items-center justify-center text-sm cursor-pointer transition hover:opacity-80"
+            className={`w-7 h-7 rounded-lg border flex items-center justify-center text-sm transition ${
+              armed ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-50'
+            }`}
             style={{
               backgroundColor: 'var(--card2)',
               borderColor: 'var(--rule)',
@@ -333,8 +392,13 @@ export function CheckInModal({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={onOpenUnhingedDraft}
-              className="cursor-pointer underline underline-offset-2 transition hover:opacity-80"
+              aria-disabled={!armed}
+              onClick={() => {
+                if (armedRef.current) onOpenUnhingedDraft();
+              }}
+              className={`underline underline-offset-2 transition ${
+                armed ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-50'
+              }`}
               style={{ color: 'var(--ink2)' }}
             >
               Open Level 4 draft
@@ -342,8 +406,13 @@ export function CheckInModal({
             {isDeskShattered && (
               <button
                 type="button"
-                onClick={onResetDesk}
-                className="cursor-pointer underline underline-offset-2 transition hover:opacity-80"
+                aria-disabled={!armed}
+                onClick={() => {
+                  if (armedRef.current) onResetDesk();
+                }}
+                className={`underline underline-offset-2 transition ${
+                  armed ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-50'
+                }`}
                 style={{ color: 'var(--stamp)' }}
               >
                 Get a new desk
@@ -353,8 +422,13 @@ export function CheckInModal({
 
           <button
             type="button"
-            onClick={onClose}
-            className="cursor-pointer transition hover:opacity-80"
+            aria-disabled={!armed}
+            onClick={() => {
+              if (armedRef.current) onClose();
+            }}
+            className={`transition ${
+              armed ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-50'
+            }`}
             style={{ color: 'var(--ink3)' }}
           >
             I&apos;m fine, close

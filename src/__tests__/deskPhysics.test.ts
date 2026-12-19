@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUTTON_CRACKS,
+  BUTTON_LABEL_CHIPS,
+  BUTTON_RIM_CHIPS,
+  BUTTON_SCUFFS,
+  BUTTON_WEAR_START_HITS,
   DESK_SLABS,
   FAULT_RAYS,
+  HOUSING_SCARS,
   LOOSE_LEAVES,
+  MAX_BUTTON_WEAR_HITS,
   POPPED_KEYCAPS,
   SHATTER_HITS,
   buildImpactParticles,
+  computeButtonWearState,
   computeDeskVisualState,
   getCrackRayPath,
   getLooseLeafTransform,
@@ -177,5 +185,58 @@ describe('deskPhysics', () => {
       scale: leaf0.scale,
     });
     expect(getLooseLeafTransform(leaf0, 0, SHATTER_HITS + 1)).not.toEqual(leafAt10);
+  });
+
+  it('keeps the quit button pristine through 10x and wears it progressively after 10x while keeping red vibrant', () => {
+    for (const hits of [0, 1, 5, BUTTON_WEAR_START_HITS]) {
+      const pristine = computeButtonWearState(hits, hits);
+      expect(pristine.wearLevel).toBe(0);
+      expect(pristine.depressPx).toBe(0);
+      expect(pristine.lipLossPx).toBe(0);
+      expect(pristine.scorchOpacity).toBe(0);
+      expect(pristine.crackGlowOpacity).toBe(0);
+      expect(pristine.capBrightness).toBe(1);
+      expect(pristine.capSaturate).toBe(1);
+      expect(pristine.glossOpacity).toBe(1);
+      expect(pristine.labelOpacity).toBe(1);
+      expect(pristine.ledFlickering).toBe(false);
+      expect(BUTTON_SCUFFS.filter((s) => hits >= s.minHits)).toHaveLength(0);
+      expect(BUTTON_CRACKS.filter((c) => hits >= c.minHits)).toHaveLength(0);
+      expect(BUTTON_RIM_CHIPS.filter((c) => hits >= c.minHits)).toHaveLength(0);
+      expect(BUTTON_LABEL_CHIPS.filter((c) => hits >= c.minHits)).toHaveLength(0);
+      expect(HOUSING_SCARS.filter((s) => hits >= s.minHits)).toHaveLength(0);
+    }
+
+    // Every single hit from 11..100 strictly increases wearLevel and shifts strike point
+    let prev = computeButtonWearState(BUTTON_WEAR_START_HITS, BUTTON_WEAR_START_HITS);
+    for (let hits = BUTTON_WEAR_START_HITS + 1; hits <= MAX_BUTTON_WEAR_HITS; hits += 1) {
+      const next = computeButtonWearState(hits, hits);
+      expect(next.wearLevel).toBeGreaterThan(prev.wearLevel);
+      expect(next.glossOpacity).toBeLessThanOrEqual(prev.glossOpacity);
+      expect(next.depressPx).toBeGreaterThanOrEqual(prev.depressPx);
+      expect(next.strikeX !== prev.strikeX || next.strikeY !== prev.strikeY).toBe(true);
+      prev = next;
+    }
+
+    // Immediate visible wear starting at hit 11
+    expect(BUTTON_SCUFFS.filter((s) => 11 >= s.minHits).length).toBeGreaterThan(0);
+
+    // At 100x, button stays vibrant red while all marks are active and flicker is on
+    const worn100 = computeButtonWearState(100, 100);
+    expect(worn100.wearLevel).toBe(1);
+    expect(worn100.capBrightness).toBeGreaterThanOrEqual(0.92);
+    expect(worn100.capSaturate).toBeGreaterThanOrEqual(0.94);
+    expect(worn100.glossOpacity).toBeGreaterThanOrEqual(0.5);
+    expect(worn100.scorchOpacity).toBeLessThanOrEqual(0.2);
+    expect(worn100.ledFlickering).toBe(true);
+    expect(worn100.crackGlowOpacity).toBeGreaterThan(0.4);
+    expect(BUTTON_CRACKS.every((c) => 100 >= c.minHits)).toBe(true);
+    expect(BUTTON_RIM_CHIPS.every((c) => 100 >= c.minHits)).toBe(true);
+    expect(BUTTON_LABEL_CHIPS.every((c) => 100 >= c.minHits)).toBe(true);
+    expect(HOUSING_SCARS.every((s) => 100 >= s.minHits)).toBe(true);
+
+    const extreme = computeButtonWearState(500, 500);
+    expect(extreme.depressPx).toBeLessThanOrEqual(4.5);
+    expect(extreme.labelOpacity).toBeGreaterThanOrEqual(0.78);
   });
 });
