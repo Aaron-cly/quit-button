@@ -483,7 +483,6 @@ export function App() {
         <CulpritConsole
           selectedCulprit={culprit}
           onSelectCulprit={handleSelectCulprit}
-          showPeekSpacer={fired && !drawerOpen}
         />
 
         {/* Quiet Editorial Footer */}
@@ -499,6 +498,8 @@ export function App() {
           <span>Zero accounts · Zero PII · Pure catharsis</span>
         </footer>
       </div>
+
+      {fired && !drawerOpen && <div id="peek-spacer" className="h-14 shrink-0" aria-hidden="true" />}
 
       {/* Peekable Bottom Sheet + View 2 Drawer + View 3 4:5 Share Card Modal */}
       <ResignationDrawer

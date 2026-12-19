@@ -207,62 +207,62 @@ Yes, I am sure. No, you cannot proofread this resignation letter before I hit se
   },
 
   // =========================================================================
-  // 4. SUNDAY SCARIES
+  // 4. MEANINGLESS WORK
   // =========================================================================
   {
     spice: 1,
-    culprit: 'sunday-scaries',
+    culprit: 'meaningless-work',
     subject: 'Resignation – {yourName}',
     defaultReason:
-      'I am prioritizing a more sustainable pace and healthier boundaries outside working hours.',
+      'I am moving into a role where my day-to-day work has a more direct, tangible impact.',
     body: `Hi {bossName},
 
 Please accept this email as formal notice of my resignation. {reasonClause}
 
-Thank you for the experience here. I will work closely with the team during regular business hours over the next two weeks to hand off my responsibilities cleanly. My last day will be {lastDay}.
+Thank you for the opportunity to work with the team. Over the next two weeks, I will organize my active files and handoff notes so everything transitions smoothly. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
   },
   {
     spice: 2,
-    culprit: 'sunday-scaries',
+    culprit: 'meaningless-work',
     subject: 'Notice of Resignation',
-    defaultReason: 'I would like my Sundays back.',
+    defaultReason: 'I would prefer to spend my working hours on projects that actually ship.',
     body: `{bossName},
 
 I am resigning from my role. {reasonClause}
 
-Please send offboarding details during normal weekday hours so I can complete my handoff cleanly. My final day will be {lastDay}.
+I will upload my remaining decks, trackers, and status summaries to the shared folder before I sign off. Please send offboarding instructions via email. My last day is {lastDay}.
 
 — {yourName}`,
   },
   {
     spice: 3,
-    culprit: 'sunday-scaries',
-    subject: 'Reclaiming my Q3–Q4 Sunday afternoons',
+    culprit: 'meaningless-work',
+    subject: 'Deprecating my contribution to the slide-deck economy',
     defaultReason:
-      'My nervous system has flagged a recurring 4:00 PM Sunday bottleneck tied directly to this inbox.',
+      'I have realized my true calling is not formatting quarterly roadmaps that get quietly shelved in Week 2.',
     body: `Hi {bossName},
 
-After a thorough weekend retrospective, I have decided to retire my tenure here. {reasonClause}
+After a rigorous audit of my output-to-impact ratio, I am sunsetting my tenure here. {reasonClause}
 
-I am excited to experience a full 48-hour weekend without rehearsing Monday standup updates in the shower. Wishing the team a restful season ahead! My final day will be {lastDay}.
+I have created a detailed tracker documenting the status of my status trackers so nothing loses visibility. Wishing the team endless momentum on the next initiative! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
   },
   {
     spice: 4,
-    culprit: 'sunday-scaries',
-    subject: 'Evicting this job from my Sunday evening',
+    culprit: 'meaningless-work',
+    subject: 'Retiring from professional busywork',
     defaultReason:
-      'I heard a phantom Slack knock-brush chime at brunch today and knew it was over.',
+      'I just spent six hours polishing a 40-slide deck that nobody is ever going to open.',
     body: `{bossName},
 
-Every Sunday at 3:45 PM my soul leaves my body just thinking about Monday morning, so I am fixing the root cause. {reasonClause}
+If I move one more colored rectangle across a roadmap just to make leadership feel like progress is happening, I am going to walk into the ocean. {reasonClause}
 
-Effective immediately, my weekend belongs to naps, overpriced coffee, and literally anything else. My last day is {lastDay}.
+Feel free to archive all my spreadsheets into the void where every previous quarter's "top priority" went to die. My last day is {lastDay}.
 
 — {yourName}`,
   },
@@ -390,62 +390,62 @@ Good luck replacing me for thirty percent more than the raise I asked for six mo
   },
 
   // =========================================================================
-  // 7. SCOPE CREEP
+  // 7. OFFICE POLITICS
   // =========================================================================
   {
     spice: 1,
-    culprit: 'scope-creep',
+    culprit: 'office-politics',
     subject: 'Resignation – {yourName}',
     defaultReason:
-      'I am stepping into a role with a clearly defined mandate and sustainable workload.',
+      'I am stepping into an environment where success is measured more directly by the work itself.',
     body: `Hi {bossName},
 
 Please accept this email as formal notice of my resignation. {reasonClause}
 
-Because my responsibilities currently span several workstreams, I will start creating separate handoff guides immediately so the team can distribute them smoothly. My final day will be {lastDay}.
+I am committed to keeping the transition professional and constructive over the next two weeks, and I will leave clear documentation for all open workstreams. My final day will be {lastDay}.
 
 Best regards,
 {yourName}`,
   },
   {
     spice: 2,
-    culprit: 'scope-creep',
-    subject: 'Notice of Resignation (All Three Roles)',
-    defaultReason: 'I was hired for one job and am currently doing three for the same paycheck.',
+    culprit: 'office-politics',
+    subject: 'Notice of Resignation',
+    defaultReason: 'I was hired to do a job, not campaign for credit and navigate org-chart alliances.',
     body: `{bossName},
 
-Please accept my resignation from my original role and the two unbackfilled positions quietly absorbed into it. {reasonClause}
+I am resigning from my position. {reasonClause}
 
-I will leave handoff docs for each department I have been unofficially running. My last day is {lastDay}.
+I will leave my handoff documentation in writing so everything is on the record with zero room for creative reinterpretation after I leave. Please send offboarding details via email. My last day is {lastDay}.
 
 — {yourName}`,
   },
   {
     spice: 3,
-    culprit: 'scope-creep',
-    subject: 'Retiring several of my many hats',
+    culprit: 'office-politics',
+    subject: 'Stepping back from the stakeholder chess match',
     defaultReason:
-      'Every "stretch assignment" somehow became permanent while the headcount requisition stayed mysteriously paused.',
+      'I am pursuing a role where getting work done matters slightly more than who you CC on the victory lap.',
     body: `Hi {bossName},
 
-In the spirit of radical prioritization, I am deprecating my role—and the two adjacent jobs bundled into it. {reasonClause}
+After careful alignment with my own sanity, I have decided to resign from my position here. {reasonClause}
 
-I have organized my hats neatly by department so leadership can easily assign them to the next lucky "self-starter." Best of luck! My final day will be {lastDay}.
+I have documented every deliverable with timestamps and owners so leadership has full visibility into who actually built what. Wishing everyone a smooth climb up the ladder! My final day will be {lastDay}.
 
 Warmly,
 {yourName}`,
   },
   {
     spice: 4,
-    culprit: 'scope-creep',
-    subject: 'Three employees are resigning today (all of them are me)',
+    culprit: 'office-politics',
+    subject: 'Retiring from petty office empires',
     defaultReason:
-      'I am not a Swiss Army knife; I am one tired human being held together by iced coffee.',
+      'Life is too big to spend it decoding hallway alliances and keeping score in a 1:1.',
     body: `{bossName},
 
-Heads up: you are losing your lead, your coordinator, and your emergency IT desk all at once, because all three of us share my badge. {reasonClause}
+I just realized I am losing real years of my life to endless office politics over stakes that literally do not matter. {reasonClause}
 
-Do not ask me to train my replacement unless you plan to hire an entire platoon. My last day is {lastDay}.
+You can have the credit, the title, and the whole turf war. I am taking my life back. My last day is {lastDay}.
 
 — {yourName}`,
   },

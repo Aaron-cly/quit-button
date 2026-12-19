@@ -18,10 +18,10 @@ The letter generator is **100% deterministic, zero-LLM, and instant (0ms latency
   1. `general` *(no tag selected)*
   2. `pointless-meeting` — `Pointless meeting`
   3. `micromanager` — `Micromanager`
-  4. `sunday-scaries` — `Sunday Scaries`
+  4. `meaningless-work` — `Meaningless work`
   5. `were-a-family` — `"We're a family"`
   6. `no-raise` — `No raise`
-  7. `scope-creep` — `Scope Creep`
+  7. `office-politics` — `Office politics`
   8. `rto-mandate` — `RTO mandate`
   9. `reorg-layoffs` — `Reorg / Layoffs`
 
@@ -51,10 +51,10 @@ export type CulpritId =
   | 'general'
   | 'pointless-meeting'
   | 'micromanager'
-  | 'sunday-scaries'
+  | 'meaningless-work'
   | 'were-a-family'
   | 'no-raise'
-  | 'scope-creep'
+  | 'office-politics'
   | 'rto-mandate'
   | 'reorg-layoffs';
 

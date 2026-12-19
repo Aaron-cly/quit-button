@@ -219,51 +219,58 @@ export function ResignationDrawer({
 
   return (
     <>
-      {/* Peekable Bottom Sheet (FIRED state — keeps desk & button completely mashable) */}
+      {/* Compact Floating Letter Pill (FIRED state — keeps desk & button completely mashable) */}
       <div
         id="peek-sheet"
         aria-hidden={!showPeek}
-        className={`drawer-sheet fixed inset-x-0 bottom-0 z-30 border-t px-4 sm:px-6 py-3.5 shadow-2xl ${
-          showPeek ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'
+        className={`drawer-sheet fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pointer-events-none ${
+          showPeek ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
         }`}
         style={{
-          backgroundColor: 'var(--card)',
-          borderColor: 'var(--accent)',
-          boxShadow: '0 -10px 32px rgba(0,0,0,0.45)',
+          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
         }}
       >
-        <div
-          className="w-10 h-1 rounded-full mx-auto mb-2.5 opacity-30"
-          style={{ backgroundColor: 'var(--ink)' }}
-        />
-        <div className="flex items-center justify-between gap-3 max-w-[920px] mx-auto">
-          <div className="min-w-0">
-            <div
-              id="peek-badge"
-              className="font-ed-mono text-xs font-bold tracking-wider uppercase"
-              style={{ color: 'var(--accent)' }}
-            >
-              DRAFT READY // LEVEL {spice}: {meta.name}
-            </div>
-            <div
-              id="peek-preview"
-              className="text-xs truncate mt-0.5"
-              style={{ color: 'var(--ink2)' }}
-            >
-              Subject: {letter.subject}
-            </div>
-          </div>
-          <button
-            id="open-drawer-btn"
-            type="button"
-            tabIndex={showPeek ? 0 : -1}
-            onClick={onOpenDrawer}
-            className="shrink-0 font-ed-mono text-xs font-bold px-4 py-2 rounded-lg text-white cursor-pointer transition hover:brightness-110"
+        <button
+          id="open-drawer-btn"
+          type="button"
+          tabIndex={showPeek ? 0 : -1}
+          onClick={onOpenDrawer}
+          aria-label={`Open Level ${spice} ${meta.shortLabel} resignation letter draft`}
+          className={`inline-flex items-center gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-[520px] rounded-full border pl-3 pr-1.5 py-1.5 backdrop-blur-md cursor-pointer transition hover:brightness-110 active:scale-[0.98] ${
+            showPeek ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+          style={{
+            backgroundColor: 'var(--desk-pill-bg)',
+            borderColor: 'var(--peek-border)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.38)',
+          }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full shrink-0 dot-pulse"
+            style={{ backgroundColor: 'var(--accent)' }}
+            aria-hidden="true"
+          />
+          <span
+            id="peek-badge"
+            className="font-ed-mono text-[11px] font-bold tracking-wider uppercase whitespace-nowrap shrink-0"
+            style={{ color: 'var(--ink)' }}
+          >
+            L{spice} · {meta.shortLabel}
+          </span>
+          <span
+            id="peek-preview"
+            className="hidden sm:inline text-xs truncate min-w-0"
+            style={{ color: 'var(--ink2)' }}
+          >
+            — {letter.subject}
+          </span>
+          <span
+            className="shrink-0 font-ed-mono text-[11px] font-bold tracking-wide uppercase px-2.5 py-1 rounded-full text-white whitespace-nowrap"
             style={{ backgroundColor: 'var(--accent)' }}
           >
-            OPEN DRAFT ↑
-          </button>
-        </div>
+            LETTER ↑
+          </span>
+        </button>
       </div>
 
       {/* VIEW 2: Full Resignation Letter Drawer (Preserved Dark Hardware C Console) */}

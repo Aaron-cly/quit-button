@@ -8,10 +8,10 @@ export interface CulpritOption {
 export const CULPRITS: readonly CulpritOption[] = [
   { id: 'pointless-meeting', label: 'Pointless meeting' },
   { id: 'micromanager', label: 'Micromanager' },
-  { id: 'sunday-scaries', label: 'Sunday Scaries' },
+  { id: 'meaningless-work', label: 'Meaningless work' },
   { id: 'were-a-family', label: '"We\'re a family"' },
   { id: 'no-raise', label: 'No raise' },
-  { id: 'scope-creep', label: 'Scope Creep' },
+  { id: 'office-politics', label: 'Office politics' },
   { id: 'rto-mandate', label: 'RTO mandate' },
   { id: 'reorg-layoffs', label: 'Reorg / Layoffs' },
 ] as const;
@@ -19,10 +19,10 @@ export const CULPRITS: readonly CulpritOption[] = [
 const CULPRIT_LABELS: Record<Exclude<CulpritId, 'general'>, string> = {
   'pointless-meeting': 'Pointless meeting',
   micromanager: 'Micromanager',
-  'sunday-scaries': 'Sunday Scaries',
+  'meaningless-work': 'Meaningless work',
   'were-a-family': '"We\'re a family"',
   'no-raise': 'No raise',
-  'scope-creep': 'Scope Creep',
+  'office-politics': 'Office politics',
   'rto-mandate': 'RTO mandate',
   'reorg-layoffs': 'Reorg / Layoffs',
 };

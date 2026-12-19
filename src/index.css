@@ -51,6 +51,7 @@
   --hw-chip-active-bg: #e1e9e6;
   --hw-chip-active-ink: #0d1316;
   --desk-pill-bg: rgba(13, 19, 22, 0.84);
+  --peek-border: rgba(255, 59, 31, 0.48);
 
   /* Office Desk Scene Palette (Dark Overtime Walnut & Slate) */
   --desk-wood: #28211c;
@@ -119,6 +120,7 @@
   --hw-chip-active-bg: #13212a;
   --hw-chip-active-ink: #f7faf8;
   --desk-pill-bg: rgba(247, 250, 248, 0.9);
+  --peek-border: rgba(217, 43, 20, 0.38);
 
   --desk-wood: #d9c4a4;
   --desk-wood-grain: #c8b08e;

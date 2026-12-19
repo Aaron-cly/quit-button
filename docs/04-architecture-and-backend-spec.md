@@ -76,10 +76,10 @@ export type CulpritId =
   | 'general'
   | 'pointless-meeting'
   | 'micromanager'
-  | 'sunday-scaries'
+  | 'meaningless-work'
   | 'were-a-family'
   | 'no-raise'
-  | 'scope-creep'
+  | 'office-politics'
   | 'rto-mandate'
   | 'reorg-layoffs';
 

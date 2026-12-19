@@ -4,13 +4,11 @@ import type { CulpritId } from '../types/protocol';
 interface CulpritConsoleProps {
   selectedCulprit: CulpritId | null;
   onSelectCulprit: (culprit: CulpritId | null) => void;
-  showPeekSpacer: boolean;
 }
 
 export function CulpritConsole({
   selectedCulprit,
   onSelectCulprit,
-  showPeekSpacer,
 }: CulpritConsoleProps) {
   const activeLabel = getCulpritLabel(selectedCulprit);
 
@@ -64,8 +62,6 @@ export function CulpritConsole({
           );
         })}
       </div>
-
-      {showPeekSpacer && <div id="peek-spacer" className="h-24" aria-hidden="true" />}
     </section>
   );
 }
