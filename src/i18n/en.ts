@@ -56,6 +56,7 @@ export const EN_MESSAGES: Messages = {
     statusSmashLift: 'SMASH MODE · LIFT GUARD',
     statusSmashGo: (target) => `SMASH MODE · GO TO ${target}`,
     statusSmashShattered: (target) => `DESK SHATTERED · SMASH TO ${target}`,
+    smashTimerAria: (elapsed) => `Timer: ${elapsed}`,
     damageStatus: {
       spilled: 'COFFEE SPILLED · SIGNAL SENT',
       cracked: 'DESK CRACKED · COFFEE EVERYWHERE',
@@ -231,6 +232,14 @@ export const EN_MESSAGES: Messages = {
     statTrigger: 'CITED TRIGGER',
     sosFooter: 'CONVINCE ME TO STAY · SEND TO A FRIEND',
     friendShareTitle: "Tell me why I shouldn't quit — The Quit Button",
+    smashHeader: (count) => `SMASH MODE // ${count} CLICKS`,
+    smashStamp: 'COMPLETE',
+    smashCaseStamp: (count) => `${count}-CLICK SPRINT`,
+    smashStatTime: 'FINISHING TIME',
+    smashStatRate: 'OVERALL CLICK RATE',
+    smashRateValue: (slamsPerSec) => `${slamsPerSec} / sec`,
+    smashFooter: 'BEAT MY TIME · SMASH MODE',
+    smashShareTitle: 'Smash Mode Result — The Quit Button',
   },
 
   checkIn: {
@@ -239,11 +248,13 @@ export const EN_MESSAGES: Messages = {
     subcopyMultiDesk: (desks) =>
       `You broke ${desks} desks in one sitting. Close Slack, drink water, and send this card to a friend so they know to check on you.`,
     subcopySmash: (impacts) =>
-      `${impacts} straight slams with zero interruptions is past catharsis. Send this card to a friend so they know to check on you.`,
+      `${impacts} straight slams is past catharsis. Send this to a coworker and see who quits faster.`,
     subcopyDefault:
       'Sixty slams on a browser button is past catharsis. Send this card to a friend so they know to check on you.',
     cardHeadline: (impacts) =>
       `I just slammed The Quit Button ${impacts} times. Please tell me why I shouldn't quit.`,
+    cardHeadlineSmash: (impacts, finishTime, rate) =>
+      `${impacts} clicks in ${finishTime} (${rate} / sec)`,
     cardFooterMultiDesk: (desks) =>
       `${desks} desks gone. Coffee everywhere. Valid reasons only (salary counts).`,
     cardFooterDefault: 'Coffee spilled. Keycaps gone. Valid reasons only (salary counts).',
@@ -252,6 +263,8 @@ export const EN_MESSAGES: Messages = {
     deskPhraseMany: (desks) => `${desks} desks shattered`,
     shareText: (impacts, deskPhrase, culpritLabel, siteUrl) =>
       `I just slammed The Quit Button ${impacts} times (${deskPhrase} · trigger: ${culpritLabel}). Please tell me why I shouldn't quit. ${siteUrl}`,
+    shareTextSmash: (impacts, finishTime, rate, siteUrl) =>
+      `I finished ${impacts} clicks in ${finishTime} (${rate} / sec) in Smash Mode on The Quit Button. ${siteUrl}`,
     eyebrowSmash: (impacts) => `SMASH COMPLETE // ${impacts} IMPACTS`,
     eyebrowNormal: (impacts) => `WELLNESS CHECK // ${impacts} IMPACTS`,
     closeAria: 'Close wellness check-in',

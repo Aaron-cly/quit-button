@@ -32,7 +32,9 @@ export interface CheckInReportInput {
 export interface CheckInReport {
   sessionImpacts: number;
   desksDestroyed: number;
+  elapsedMs: number;
   elapsedSec: number;
+  finishTime: string;
   slamsPerSec: string;
   culpritLabel: string;
   headline: string;
@@ -40,6 +42,38 @@ export interface CheckInReport {
   cardHeadline: string;
   cardFooterNote: string;
   shareText: string;
+}
+
+/**
+ * Formats smash mode elapsed time as `12.5s` under 1 minute, or `1:04.2` at 1 minute+.
+ */
+export function formatSmashElapsed(elapsedMs: number): string {
+  const safeMs = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const tenths = Math.round(safeMs / 100);
+  if (tenths < 600) {
+    return `${(tenths / 10).toFixed(1)}s`;
+  }
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  const frac = tenths % 10;
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${frac}`;
+}
+
+/**
+ * Computes clicks-per-second formatted to 1 decimal place for Smash Mode.
+ * While live (`isLive`), floors denominator at 1s so the opening click does not spike.
+ */
+export function formatSmashClickRate(
+  impacts: number,
+  elapsedMs: number,
+  options?: { isLive?: boolean },
+): string {
+  if (!Number.isFinite(impacts) || impacts <= 0 || !Number.isFinite(elapsedMs) || elapsedMs <= 0) {
+    return '0.0';
+  }
+  const minMs = options?.isLive ? 1000 : 100;
+  const rate = impacts / (Math.max(minMs, elapsedMs) / 1000);
+  return rate.toFixed(1);
 }
 
 /**
@@ -75,10 +109,17 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
 
   const sessionImpacts = Math.max(1, Math.floor(input.sessionImpacts));
   const desksDestroyed = Math.max(0, Math.floor(input.desksDestroyed));
-  const safeElapsedMs = Math.max(1000, input.elapsedMs);
+  const safeElapsedMs = input.smashMode
+    ? Math.max(100, input.elapsedMs)
+    : Math.max(1000, input.elapsedMs);
   const elapsedSec = Math.round(safeElapsedMs / 1000);
+  const finishTime = formatSmashElapsed(safeElapsedMs);
   const rawRate = sessionImpacts / (safeElapsedMs / 1000);
-  const slamsPerSec = rawRate >= 10 ? rawRate.toFixed(0) : rawRate.toFixed(1);
+  const slamsPerSec = input.smashMode
+    ? formatSmashClickRate(sessionImpacts, safeElapsedMs)
+    : rawRate >= 10
+      ? rawRate.toFixed(0)
+      : rawRate.toFixed(1);
 
   const culpritLabel =
     input.culpritLabel && input.culpritLabel.trim().length > 0
@@ -92,28 +133,29 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
         ? copy.deskPhraseOne
         : copy.deskPhraseMany(desksDestroyed);
 
-  const subcopy =
-    desksDestroyed >= 2
+  const subcopy = input.smashMode
+    ? copy.subcopySmash(sessionImpacts)
+    : desksDestroyed >= 2
       ? copy.subcopyMultiDesk(desksDestroyed)
-      : input.smashMode
-        ? copy.subcopySmash(sessionImpacts)
-        : copy.subcopyDefault;
+      : copy.subcopyDefault;
 
-  const cardHeadline = copy.cardHeadline(sessionImpacts);
+  const cardHeadline = input.smashMode
+    ? copy.cardHeadlineSmash(sessionImpacts, finishTime, slamsPerSec)
+    : copy.cardHeadline(sessionImpacts);
   const cardFooterNote =
     desksDestroyed >= 2 ? copy.cardFooterMultiDesk(desksDestroyed) : copy.cardFooterDefault;
 
-  const shareText = copy.shareText(
-    sessionImpacts,
-    deskPhrase,
-    culpritLabel,
-    getCanonicalLocaleUrl(locale),
-  );
+  const siteUrl = getCanonicalLocaleUrl(locale);
+  const shareText = input.smashMode
+    ? copy.shareTextSmash(sessionImpacts, finishTime, slamsPerSec, siteUrl)
+    : copy.shareText(sessionImpacts, deskPhrase, culpritLabel, siteUrl);
 
   return {
     sessionImpacts,
     desksDestroyed,
+    elapsedMs: safeElapsedMs,
     elapsedSec,
+    finishTime,
     slamsPerSec,
     culpritLabel,
     headline: copy.headline,

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BUTTON_CRACKS,
   BUTTON_LABEL_CHIPS,
@@ -26,9 +26,80 @@ import {
 
 import { useI18n } from '../i18n/context';
 import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
-import { SMASH_CHECK_IN_MODAL_HITS } from '../lib/officeIntervention';
+import {
+  SMASH_CHECK_IN_MODAL_HITS,
+  formatSmashElapsed,
+} from '../lib/officeIntervention';
 import type { RepeatCalloutInfo } from '../lib/storage';
 import { RepeatCallout } from './RepeatCallout';
+
+interface SmashStatsInlineProps {
+  localImpacts: number;
+  targetHits: number;
+  startAtMs: number | null;
+  finishedElapsedMs: number | null;
+}
+
+function SmashStatsInline({
+  localImpacts,
+  targetHits,
+  startAtMs,
+  finishedElapsedMs,
+}: SmashStatsInlineProps) {
+  const { t } = useI18n();
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
+
+  const isRunning =
+    finishedElapsedMs === null &&
+    startAtMs !== null &&
+    localImpacts > 0 &&
+    localImpacts < targetHits;
+
+  useEffect(() => {
+    if (!isRunning) return;
+    setLiveNowMs(Date.now());
+    const timerId = window.setInterval(() => {
+      setLiveNowMs(Date.now());
+    }, 100);
+    return () => window.clearInterval(timerId);
+  }, [isRunning]);
+
+  const isFinished = finishedElapsedMs !== null;
+  const rawElapsedMs = isFinished
+    ? finishedElapsedMs
+    : startAtMs !== null && localImpacts > 0
+      ? Math.max(0, liveNowMs - startAtMs)
+      : 0;
+  const elapsedLabel = formatSmashElapsed(rawElapsedMs);
+
+  return (
+    <span id="smash-stats" className="inline-flex items-center gap-1.5 shrink-0">
+      <span
+        id="local-impacts"
+        className="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0"
+        style={{
+          backgroundColor: 'var(--accent-soft)',
+          color: 'var(--accent)',
+        }}
+      >
+        {`${String(localImpacts).padStart(2, '0')}/${targetHits}`}
+      </span>
+      <span
+        id="smash-timer"
+        aria-label={t.desk.smashTimerAria(elapsedLabel)}
+        title={t.desk.smashTimerAria(elapsedLabel)}
+        className="px-1.5 py-0.5 rounded border text-xs font-semibold tabular-nums shrink-0 whitespace-nowrap"
+        style={{
+          backgroundColor: 'var(--card2)',
+          borderColor: 'var(--rule)',
+          color: 'var(--ink2)',
+        }}
+      >
+        {elapsedLabel}
+      </span>
+    </span>
+  );
+}
 
 interface OverheadDeskStageProps {
   coverOpen: boolean;
@@ -38,6 +109,8 @@ interface OverheadDeskStageProps {
   impactSeq: number;
   smashMode?: boolean;
   smashTargetHits?: number;
+  smashStartAtMs?: number | null;
+  smashFinishedElapsedMs?: number | null;
   buttonBroken?: boolean;
   buttonBurstSeq?: number;
   repeatCallout?: RepeatCalloutInfo | null;
@@ -70,6 +143,8 @@ export function OverheadDeskStage({
   impactSeq,
   smashMode = false,
   smashTargetHits = SMASH_CHECK_IN_MODAL_HITS,
+  smashStartAtMs = null,
+  smashFinishedElapsedMs = null,
   buttonBroken = false,
   buttonBurstSeq = 0,
   repeatCallout = null,
@@ -120,6 +195,9 @@ export function OverheadDeskStage({
   }, [impactSeq]);
 
   const smashActive = smashMode && localImpacts < smashTargetHits;
+  const smashCompleted =
+    smashMode && smashFinishedElapsedMs !== null && localImpacts === smashTargetHits;
+  const showSmashStats = smashActive || smashCompleted;
   const smashProgressPct = Math.min(
     100,
     Math.round((localImpacts / Math.max(1, smashTargetHits)) * 100),
@@ -1837,8 +1915,8 @@ export function OverheadDeskStage({
           borderColor: desk.isShattered || smashActive ? 'var(--accent)' : 'var(--rule)',
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <div className="inline-flex items-center gap-2 min-w-0">
             <span
               id="arm-led"
               className={`w-2 h-2 rounded-full shrink-0 transition-all ${desk.isShattered || smashActive ? 'dot-pulse' : ''}`}
@@ -1859,22 +1937,29 @@ export function OverheadDeskStage({
             >
               {armStatusText}
             </span>
+          </div>
 
-            {(localImpacts > 0 || smashActive) && (
+          {showSmashStats ? (
+            <SmashStatsInline
+              localImpacts={localImpacts}
+              targetHits={smashTargetHits}
+              startAtMs={smashStartAtMs}
+              finishedElapsedMs={smashCompleted ? smashFinishedElapsedMs : null}
+            />
+          ) : (
+            localImpacts > 0 && (
               <span
                 id="local-impacts"
-                className="px-1.5 py-0.5 rounded text-xs font-bold shrink-0"
+                className="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
                 }}
               >
-                {smashActive
-                  ? `${String(localImpacts).padStart(2, '0')}/${smashTargetHits}`
-                  : `${String(localImpacts).padStart(2, '0')}×`}
+                {`${String(localImpacts).padStart(2, '0')}×`}
               </span>
-            )}
-          </div>
+            )
+          )}
 
           {(desk.isShattered || coverOpen) && (
             <div className="flex items-center gap-1.5 ml-auto shrink-0">

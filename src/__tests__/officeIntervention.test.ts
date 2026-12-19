@@ -7,6 +7,8 @@ import {
   REASON_MODAL_HITS,
   SMASH_CHECK_IN_MODAL_HITS,
   buildCheckInReport,
+  formatSmashClickRate,
+  formatSmashElapsed,
   getOfficePingForImpact,
 } from '../lib/officeIntervention';
 
@@ -42,23 +44,51 @@ describe('officeIntervention', () => {
     expect(getOfficePingForImpact(SMASH_CHECK_IN_MODAL_HITS)).toBeNull();
   });
 
-  it('builds a 100x Smash Mode check-in report copy when smashMode is enabled', () => {
+  it('formats smash elapsed time and click rate accurately', () => {
+    expect(formatSmashElapsed(0)).toBe('0.0s');
+    expect(formatSmashElapsed(-50)).toBe('0.0s');
+    expect(formatSmashElapsed(12_500)).toBe('12.5s');
+    expect(formatSmashElapsed(59_960)).toBe('1:00.0');
+    expect(formatSmashElapsed(74_230)).toBe('1:14.2');
+
+    expect(formatSmashClickRate(0, 5_000)).toBe('0.0');
+    expect(formatSmashClickRate(1, 50, { isLive: true })).toBe('1.0');
+    expect(formatSmashClickRate(100, 12_500)).toBe('8.0');
+    expect(formatSmashClickRate(100, 9_600)).toBe('10.4');
+  });
+
+  it('builds a 100x Smash Mode report with finishing time and overall click rate', () => {
     const report = buildCheckInReport({
       sessionImpacts: SMASH_CHECK_IN_MODAL_HITS,
-      desksDestroyed: 1,
+      desksDestroyed: 2,
       elapsedMs: 12_500,
       culpritLabel: 'Pointless meeting',
       smashMode: true,
     });
 
     expect(report.sessionImpacts).toBe(100);
+    expect(report.finishTime).toBe('12.5s');
     expect(report.slamsPerSec).toBe('8.0');
     expect(report.subcopy).toContain('100 straight slams');
-    expect(report.cardHeadline).toContain('100 times');
-    expect(report.shareText).toContain('100 times');
-    expect(report.shareText).toContain('1 desk shattered');
-    expect(report.shareText).toContain('Pointless meeting');
+    expect(report.cardHeadline).toBe('100 clicks in 12.5s (8.0 / sec)');
+    expect(report.shareText).toContain('12.5s');
+    expect(report.shareText).toContain('8.0 / sec');
+    expect(report.shareText).not.toContain('Pointless meeting');
+    expect(report.shareText).not.toContain('desks shattered');
     expect(report.shareText).toContain('https://iquit.click/en/');
+  });
+
+  it('keeps 1 decimal place for fast Smash Mode overall click rates', () => {
+    const report = buildCheckInReport({
+      sessionImpacts: SMASH_CHECK_IN_MODAL_HITS,
+      desksDestroyed: 1,
+      elapsedMs: 9_600,
+      culpritLabel: null,
+      smashMode: true,
+    });
+
+    expect(report.finishTime).toBe('9.6s');
+    expect(report.slamsPerSec).toBe('10.4');
   });
 
   it('builds a 60x check-in report with live stats, culprit fallback, and friend share text', () => {

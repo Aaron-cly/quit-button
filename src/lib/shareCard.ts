@@ -567,11 +567,201 @@ export interface FriendCheckInCardData {
   sessionImpacts: number;
   desksDestroyed: number;
   slamsPerSec: string;
+  finishTime?: string;
+  smashMode?: boolean;
   culpritLabel: string;
   cardHeadline: string;
   cardFooterNote: string;
   shareText: string;
   locale?: Locale;
+}
+
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  sizes: number[],
+  weight: number,
+  fontFamily: string,
+): number {
+  let chosen = sizes[sizes.length - 1];
+  for (const size of sizes) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    chosen = size;
+    if (ctx.measureText(text).width <= maxWidth) break;
+  }
+  return chosen;
+}
+
+function drawSmashResultCard(
+  ctx: CanvasRenderingContext2D,
+  data: FriendCheckInCardData,
+): void {
+  const locale = data.locale ?? 'en';
+  const fonts = getCardFonts(locale);
+  const copy = getMessages(locale).shareCardCanvas;
+
+  // 1. Outer Dark Frame (0, 0, 1080, 1350)
+  ctx.fillStyle = '#111214';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+  ctx.strokeStyle = '#2d3138';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, 24, 24, 1032, 1302, 28);
+  ctx.stroke();
+
+  // 2. Top Header (y: 64..118)
+  ctx.fillStyle = '#ff3b1f';
+  ctx.beginPath();
+  ctx.arc(82, 92, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  const pillText = `${data.sessionImpacts} / ${data.sessionImpacts}`;
+  ctx.font = `700 22px ${fonts.mono}`;
+  const pillW = ctx.measureText(pillText).width + 44;
+  const pillH = 48;
+  const pillX = CARD_W - 64 - pillW;
+  const pillY = 68;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 28px ${fonts.mono}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(truncateToWidth(ctx, copy.smashHeader(data.sessionImpacts), pillX - 136), 112, 93);
+
+  ctx.fillStyle = 'rgba(255, 59, 31, 0.14)';
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#ff3b1f';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ff3b1f';
+  ctx.font = `700 22px ${fonts.mono}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+
+  // 3. Inner Editorial Result Card (64, 158, 952, 1024, r=22)
+  const cardX = 64;
+  const cardY = 158;
+  const cardW = 952;
+  const cardH = 1024;
+  const headerH = 124;
+
+  ctx.fillStyle = '#fafafa';
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#f4f4f5';
+  drawTopRoundedRect(ctx, cardX, cardY, cardW, headerH, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#e4e4e7';
+  ctx.fillRect(cardX, cardY + headerH, cardW, 2);
+
+  // Complete Stamp inside card header
+  const stampText = copy.smashStamp;
+  ctx.font = `700 22px ${fonts.mono}`;
+  const stampW = ctx.measureText(stampText).width + 36;
+  const stampH = 46;
+  const stampX = 112;
+  const stampY = cardY + (headerH - stampH) / 2;
+
+  ctx.fillStyle = 'rgba(217, 43, 20, 0.10)';
+  drawRoundedRect(ctx, stampX, stampY, stampW, stampH, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#d92b14';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#d92b14';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(stampText, stampX + 18, stampY + stampH / 2 + 1);
+
+  ctx.fillStyle = '#71717a';
+  ctx.font = `600 22px ${fonts.mono}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(
+    truncateToWidth(ctx, copy.smashCaseStamp(data.sessionImpacts), cardW - stampW - 120),
+    cardX + cardW - 48,
+    cardY + headerH / 2 + 1,
+  );
+
+  // 4. Two centered hero metric panels: Finishing Time & Overall Click Rate
+  const panelX = 112;
+  const panelW = cardW - 96;
+  const panelH = 304;
+  const panelGap = 44;
+  const firstPanelY = 398;
+  const secondPanelY = firstPanelY + panelH + panelGap;
+  const centerX = panelX + panelW / 2;
+  const valueMaxW = panelW - 80;
+
+  // Finishing Time Panel
+  ctx.fillStyle = 'rgba(217, 43, 20, 0.05)';
+  drawRoundedRect(ctx, panelX, firstPanelY, panelW, panelH, 20);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(217, 43, 20, 0.30)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#71717a';
+  ctx.font = `700 24px ${fonts.mono}`;
+  ctx.fillText(copy.smashStatTime, centerX, firstPanelY + 78);
+
+  const finishTimeText = data.finishTime ?? '0.0s';
+  const timeFontSize = fitFontSize(
+    ctx,
+    finishTimeText,
+    valueMaxW,
+    [144, 128, 112, 96, 80],
+    700,
+    fonts.mono,
+  );
+  ctx.font = `700 ${timeFontSize}px ${fonts.mono}`;
+  ctx.fillStyle = '#d92b14';
+  ctx.fillText(truncateToWidth(ctx, finishTimeText, valueMaxW), centerX, firstPanelY + 190);
+
+  // Overall Click Rate Panel
+  ctx.fillStyle = '#f4f4f5';
+  drawRoundedRect(ctx, panelX, secondPanelY, panelW, panelH, 20);
+  ctx.fill();
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#71717a';
+  ctx.font = `700 24px ${fonts.mono}`;
+  ctx.fillText(copy.smashStatRate, centerX, secondPanelY + 78);
+
+  const rateText = copy.smashRateValue(data.slamsPerSec);
+  const rateFontFamily = CJK_CHAR_RE.test(rateText) ? fonts.sans : fonts.mono;
+  const rateFontSize = fitFontSize(
+    ctx,
+    rateText,
+    valueMaxW,
+    [116, 100, 88, 76, 64],
+    700,
+    rateFontFamily,
+  );
+  ctx.font = `700 ${rateFontSize}px ${rateFontFamily}`;
+  ctx.fillStyle = '#18181b';
+  ctx.fillText(truncateToWidth(ctx, rateText, valueMaxW), centerX, secondPanelY + 190);
+
+  // 5. Outer Dark Footer Telemetry (y: 1266)
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#8e929b';
+  ctx.font = `600 24px ${fonts.mono}`;
+  ctx.fillText(copy.smashFooter, 64, 1266);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 24px ${fonts.mono}`;
+  ctx.fillText(SITE_URL, CARD_W - 64, 1266);
 }
 
 export async function renderFriendCheckInCardToCanvas(
@@ -590,6 +780,11 @@ export async function renderFriendCheckInCardToCanvas(
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  if (data.smashMode) {
+    drawSmashResultCard(ctx, data);
+    return;
+  }
 
   const locale = data.locale ?? 'en';
   const fonts = getCardFonts(locale);
@@ -797,13 +992,15 @@ export async function shareOrDownloadFriendCard(
   const blob = await exportShareCardBlob(canvas);
   if (!blob) return 'failed';
 
-  const filename = `the-quit-button-sos-${data.sessionImpacts}x.png`;
+  const filename = data.smashMode
+    ? `the-quit-button-smash-${data.sessionImpacts}.png`
+    : `the-quit-button-sos-${data.sessionImpacts}x.png`;
   if (!preferNativeShare) return downloadCardBlob(blob, filename);
 
   const copy = getMessages(data.locale ?? 'en').shareCardCanvas;
   return shareCardBlob(blob, {
     filename,
-    title: copy.friendShareTitle,
+    title: data.smashMode ? copy.smashShareTitle : copy.friendShareTitle,
     text: data.shareText,
   });
 }

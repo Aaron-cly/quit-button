@@ -65,6 +65,8 @@ export function CheckInModal({
       sessionImpacts: report.sessionImpacts,
       desksDestroyed: report.desksDestroyed,
       slamsPerSec: report.slamsPerSec,
+      finishTime: report.finishTime,
+      smashMode,
       culpritLabel: report.culpritLabel,
       cardHeadline: report.cardHeadline,
       cardFooterNote: report.cardFooterNote,
@@ -81,9 +83,11 @@ export function CheckInModal({
     };
   }, [
     open,
+    smashMode,
     report.sessionImpacts,
     report.desksDestroyed,
     report.slamsPerSec,
+    report.finishTime,
     report.culpritLabel,
     report.cardHeadline,
     report.cardFooterNote,
@@ -140,14 +144,16 @@ export function CheckInModal({
     feedbackTimerRef.current = window.setTimeout(() => setShareFeedback(null), 2600);
   };
 
-  const cardFilename = `the-quit-button-sos-${report.sessionImpacts}x.png`;
+  const cardFilename = smashMode
+    ? `the-quit-button-smash-${report.sessionImpacts}.png`
+    : `the-quit-button-sos-${report.sessionImpacts}x.png`;
 
   const handleShareCard = async () => {
     if (!armedRef.current || !cardBlob) return;
     soundEngine.playCopyClick();
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
-      title: t.shareCardCanvas.friendShareTitle,
+      title: smashMode ? t.shareCardCanvas.smashShareTitle : t.shareCardCanvas.friendShareTitle,
       text: report.shareText,
     });
     if (outcome === 'shared') {

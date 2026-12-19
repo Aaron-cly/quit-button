@@ -55,6 +55,7 @@ export const ZH_TW_MESSAGES: Messages = {
     statusSmashLift: '連拍模式 · 掀開護蓋',
     statusSmashGo: (target) => `連拍模式 · 衝刺 ${target} 下`,
     statusSmashShattered: (target) => `桌子碎了 · 繼續拍到 ${target} 下`,
+    smashTimerAria: (elapsed) => `計時：${elapsed}`,
     damageStatus: {
       spilled: '咖啡打翻了 · 訊號已送出',
       cracked: '桌板裂開 · 咖啡流滿桌',
@@ -229,6 +230,14 @@ export const ZH_TW_MESSAGES: Messages = {
     statTrigger: '主要導火線',
     sosFooter: '給我留下的理由 · 轉發給朋友',
     friendShareTitle: '快告訴我為什麼不該離職 — 離職按鈕',
+    smashHeader: (count) => `連拍模式 // ${count} 下達成`,
+    smashStamp: '挑戰完成',
+    smashCaseStamp: (count) => `${count} 下連拍紀錄`,
+    smashStatTime: '完成時間',
+    smashStatRate: '平均點擊速度',
+    smashRateValue: (slamsPerSec) => `${slamsPerSec} 下/秒`,
+    smashFooter: '來挑戰我的速度 · 連拍模式',
+    smashShareTitle: '連拍模式成績 — 離職按鈕',
   },
 
   checkIn: {
@@ -237,10 +246,12 @@ export const ZH_TW_MESSAGES: Messages = {
     subcopyMultiDesk: (desks) =>
       `你一口氣拍碎了 ${desks} 張桌子。先關掉 Slack、喝口水，把這張圖卡傳給朋友，請他們來關心你一下。`,
     subcopySmash: (impacts) =>
-      `一口氣不間斷猛拍 ${impacts} 下早就超過單純發洩了。把這張圖卡傳給朋友，讓他們知道要關心你。`,
+      `一口氣不間斷猛拍 ${impacts} 下，早就超過單純發洩了。傳給你的同事，看誰離職比較快。`,
     subcopyDefault:
       '對著網頁按鈕猛拍 60 下早就超過單純發洩了。把這張圖卡傳給朋友，讓他們知道要來關心你一下。',
     cardHeadline: (impacts) => `我剛剛猛拍了離職按鈕 ${impacts} 下，拜託告訴我為什麼不該離職。`,
+    cardHeadlineSmash: (impacts, finishTime, rate) =>
+      `${impacts} 下完成時間 ${finishTime}（平均 ${rate} 下/秒）`,
     cardFooterMultiDesk: (desks) =>
       `報銷 ${desks} 張桌子、滿地咖啡。只收認真理由（加薪可以考慮）。`,
     cardFooterDefault: '咖啡全灑、鍵帽噴光。只收認真理由（加薪可以考慮）。',
@@ -249,6 +260,8 @@ export const ZH_TW_MESSAGES: Messages = {
     deskPhraseMany: (desks) => `拍碎了 ${desks} 張桌子`,
     shareText: (impacts, deskPhrase, culpritLabel, siteUrl) =>
       `我剛剛猛拍了離職按鈕 ${impacts} 下（${deskPhrase} · 導火線：${culpritLabel}），拜託告訴我為什麼不該離職。${siteUrl}`,
+    shareTextSmash: (impacts, finishTime, rate, siteUrl) =>
+      `我在離職按鈕連拍模式完成 ${impacts} 下，時間 ${finishTime}（平均 ${rate} 下/秒）。${siteUrl}`,
     eyebrowSmash: (impacts) => `連拍達成 // 共 ${impacts} 下`,
     eyebrowNormal: (impacts) => `職場關懷通報 // 共 ${impacts} 下`,
     closeAria: '關閉職場關懷視窗',

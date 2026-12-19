@@ -55,6 +55,7 @@ export const ZH_HK_MESSAGES: Messages = {
     statusSmashLift: '狂撳模式 · 揭開蓋先',
     statusSmashGo: (target) => `狂撳模式 · 衝去 ${target} 下`,
     statusSmashShattered: (target) => `張枱爆咗 · 繼續撳到 ${target} 下`,
+    smashTimerAria: (elapsed) => `計時：${elapsed}`,
     damageStatus: {
       spilled: '杯咖啡倒瀉晒 · 訊號已送出',
       cracked: '張枱裂開咗 · 成枱都係咖啡',
@@ -229,6 +230,14 @@ export const ZH_HK_MESSAGES: Messages = {
     statTrigger: '頭號元兇',
     sosFooter: '俾個理由我留低 · 轉發俾老友',
     friendShareTitle: '快啲話我知點解唔好劈炮 — 一鍵辭職',
+    smashHeader: (count) => `狂撳模式 // ${count} 下達標`,
+    smashStamp: '挑戰達標',
+    smashCaseStamp: (count) => `${count} 下狂撳紀錄`,
+    smashStatTime: '完成時間',
+    smashStatRate: '平均撳掣速度',
+    smashRateValue: (slamsPerSec) => `${slamsPerSec} 下/秒`,
+    smashFooter: '嚟挑戰我個紀錄 · 狂撳模式',
+    smashShareTitle: '狂撳模式成績 — 一鍵辭職',
   },
 
   checkIn: {
@@ -237,10 +246,12 @@ export const ZH_HK_MESSAGES: Messages = {
     subcopyMultiDesk: (desks) =>
       `你一氣呵成拍爛咗 ${desks} 張寫字枱。熄咗個 Slack、飲啖水先，射張圖卡俾老友等佢知要問候下你。`,
     subcopySmash: (impacts) =>
-      `一嘢唔停手狂撳 ${impacts} 下已經唔係普通發洩咁簡單。射張圖卡俾老友，等佢知你要人救。`,
+      `一嘢唔停手狂撳 ${impacts} 下，已經唔係普通發洩咁簡單。Send 俾你個同事，睇吓邊個 quit 得快啲。`,
     subcopyDefault:
       '對住網頁粒掣狂撳 60 下已經唔係普通發洩咁簡單。射張圖卡俾老友，等佢睇睇咩事。',
     cardHeadline: (impacts) => `我啱啱狂撳咗「一鍵辭職」${impacts} 下。唔該俾個理由勸我唔好劈炮。`,
+    cardHeadlineSmash: (impacts, finishTime, rate) =>
+      `${impacts} 下完成時間 ${finishTime}（平均 ${rate} 下/秒）`,
     cardFooterMultiDesk: (desks) =>
       `報銷咗 ${desks} 張寫字枱、成地咖啡。唔好講大道理（加人工可以諗下）。`,
     cardFooterDefault: '咖啡倒瀉晒、鍵帽飛晒出嚟。唔好講大道理（加人工可以諗下）。',
@@ -249,6 +260,8 @@ export const ZH_HK_MESSAGES: Messages = {
     deskPhraseMany: (desks) => `拍爛咗 ${desks} 張寫字枱`,
     shareText: (impacts, deskPhrase, culpritLabel, siteUrl) =>
       `我啱啱狂撳咗「一鍵辭職」${impacts} 下（${deskPhrase} · 元兇：${culpritLabel}），唔該俾個理由勸我唔好劈炮。${siteUrl}`,
+    shareTextSmash: (impacts, finishTime, rate, siteUrl) =>
+      `我喺「一鍵辭職」狂撳模式完成 ${impacts} 下，時間 ${finishTime}（平均 ${rate} 下/秒）。${siteUrl}`,
     eyebrowSmash: (impacts) => `狂撳達標 // 共 ${impacts} 下`,
     eyebrowNormal: (impacts) => `打工仔求救通報 // 共 ${impacts} 下`,
     closeAria: '閂咗求救通報視窗',

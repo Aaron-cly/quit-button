@@ -118,6 +118,8 @@ export function App() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInFromSmash, setCheckInFromSmash] = useState(false);
   const [checkInElapsedMs, setCheckInElapsedMs] = useState(1000);
+  const [firstImpactAtMs, setFirstImpactAtMs] = useState<number | null>(null);
+  const [smashFinishedElapsedMs, setSmashFinishedElapsedMs] = useState<number | null>(null);
 
   // Resignation draft controls
   const [culprit, setCulprit] = useState<CulpritId | null>(null);
@@ -369,6 +371,7 @@ export function App() {
     const now = Date.now();
     if (firstImpactAtRef.current === null) {
       firstImpactAtRef.current = now;
+      setFirstImpactAtMs(now);
     }
 
     const nextDeskHits = deskHitsRef.current + 1;
@@ -550,8 +553,10 @@ export function App() {
       }
       setReasonModalOpen(false);
       clearAllPings();
+      const smashElapsedMs = Math.max(100, now - firstImpactAtRef.current);
       setCheckInFromSmash(true);
-      setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
+      setCheckInElapsedMs(smashElapsedMs);
+      setSmashFinishedElapsedMs(smashElapsedMs);
       soundEngine.playCheckInChime();
       setCheckInOpen(true);
     }
@@ -709,6 +714,8 @@ export function App() {
                 impactSeq={impactSeq}
                 smashMode={smashMode}
                 smashTargetHits={SMASH_CHECK_IN_MODAL_HITS}
+                smashStartAtMs={firstImpactAtMs}
+                smashFinishedElapsedMs={smashFinishedElapsedMs}
                 buttonBroken={buttonBroken}
                 buttonBurstSeq={buttonBurstSeq}
                 repeatCallout={repeatCallout}

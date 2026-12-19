@@ -66,6 +66,7 @@ export interface Messages {
     statusSmashLift: string;
     statusSmashGo: (target: number) => string;
     statusSmashShattered: (target: number) => string;
+    smashTimerAria: (elapsed: string) => string;
     damageStatus: Record<DeskStatusKey, string>;
     newDeskBtn: string;
     reLatchBtn: string;
@@ -218,6 +219,14 @@ export interface Messages {
     statTrigger: string;
     sosFooter: string;
     friendShareTitle: string;
+    smashHeader: (count: number) => string;
+    smashStamp: string;
+    smashCaseStamp: (count: number) => string;
+    smashStatTime: string;
+    smashStatRate: string;
+    smashRateValue: (slamsPerSec: string) => string;
+    smashFooter: string;
+    smashShareTitle: string;
   };
 
   checkIn: {
@@ -227,12 +236,14 @@ export interface Messages {
     subcopySmash: (impacts: number) => string;
     subcopyDefault: string;
     cardHeadline: (impacts: number) => string;
+    cardHeadlineSmash: (impacts: number, finishTime: string, rate: string) => string;
     cardFooterMultiDesk: (desks: number) => string;
     cardFooterDefault: string;
     deskPhraseZero: string;
     deskPhraseOne: string;
     deskPhraseMany: (desks: number) => string;
     shareText: (impacts: number, deskPhrase: string, culpritLabel: string, siteUrl: string) => string;
+    shareTextSmash: (impacts: number, finishTime: string, rate: string, siteUrl: string) => string;
     eyebrowSmash: (impacts: number) => string;
     eyebrowNormal: (impacts: number) => string;
     closeAria: string;
