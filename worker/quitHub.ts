@@ -54,6 +54,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   BR: 'Brazil',
   MX: 'Mexico',
   TW: 'Taiwan',
+  CN: 'China',
   HK: 'Hong Kong',
   IL: 'Israel',
 };

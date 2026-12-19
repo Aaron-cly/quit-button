@@ -1,3 +1,5 @@
+import type { DeskStatusKey } from '../i18n';
+
 export const SHATTER_HITS = 10;
 export const BUTTON_WEAR_START_HITS = SHATTER_HITS;
 export const MAX_BUTTON_WEAR_HITS = 100;
@@ -131,6 +133,8 @@ export interface DeskVisualState {
   };
   /** Status pill telemetry text when cover is open */
   statusLabel: string | null;
+  /** Semantic key for localized status pill rendering */
+  statusKey: DeskStatusKey | null;
 }
 
 export interface ButtonScuff {
@@ -1016,16 +1020,22 @@ export function computeDeskVisualState(rawHits: number): DeskVisualState {
   );
 
   let statusLabel: string | null = null;
+  let statusKey: DeskStatusKey | null = null;
   if (isShattered) {
     statusLabel = 'DESK SHATTERED · STILL QUITTING';
+    statusKey = 'shattered';
   } else if (hits === SHATTER_HITS - 1) {
     statusLabel = 'CRITICAL CRACK · 1 HIT TO SHATTER';
+    statusKey = 'critical';
   } else if (hits >= 7) {
     statusLabel = 'WOOD SPLINTERING · KEEP SLAMMING';
+    statusKey = 'splintering';
   } else if (hits >= 4) {
     statusLabel = 'DESK CRACKED · COFFEE EVERYWHERE';
+    statusKey = 'cracked';
   } else if (hits >= 2) {
     statusLabel = 'COFFEE SPILLED · SIGNAL SENT';
+    statusKey = 'spilled';
   }
 
   return {
@@ -1054,6 +1064,7 @@ export function computeDeskVisualState(rawHits: number): DeskVisualState {
       buttonHousing,
     },
     statusLabel,
+    statusKey,
   };
 }
 

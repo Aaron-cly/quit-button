@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { renderLetter } from '../data/templates';
+import { useI18n } from '../i18n/context';
 import {
   ENVELOPE_TIMINGS,
   type EnvelopeOrigin,
@@ -37,6 +38,7 @@ export function EnvelopeRevealOverlay({
   onComplete,
   onSkip,
 }: EnvelopeRevealOverlayProps) {
+  const { locale, t } = useI18n();
   const letter = useMemo(
     () =>
       renderLetter({
@@ -45,8 +47,9 @@ export function EnvelopeRevealOverlay({
         bossName,
         yourName,
         lastDay,
+        locale,
       }),
-    [culprit, spice, bossName, yourName, lastDay],
+    [culprit, spice, bossName, yourName, lastDay, locale],
   );
   const [phase, setPhase] = useState<EnvelopePhase>('bursting');
   const [flapBehindLetter, setFlapBehindLetter] = useState(false);
@@ -73,7 +76,10 @@ export function EnvelopeRevealOverlay({
     });
   }, [open, origin]);
 
-  const excerpt = useMemo(() => getLetterPreviewExcerpt(letter.body, 155), [letter.body]);
+  const excerpt = useMemo(
+    () => getLetterPreviewExcerpt(letter.body, locale === 'zh-TW' ? 95 : 155),
+    [letter.body, locale],
+  );
 
   // Orchestrate the 5-stage 40x envelope choreography
   useEffect(() => {
@@ -184,7 +190,7 @@ export function EnvelopeRevealOverlay({
       id="envelope-reveal-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Opening Level 4 resignation letter"
+      aria-label={t.envelope.dialogAria}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-4 select-none ${
         isHandoff ? 'pointer-events-none' : ''
       }`}
@@ -298,16 +304,18 @@ export function EnvelopeRevealOverlay({
                 }}
               >
                 <span className="font-ed-mono text-[10px] font-bold tracking-wider uppercase text-[#ff563a]">
-                  40× // LEVEL 4: UNHINGED
+                  {t.envelope.topBarBadge}
                 </span>
                 <span className="font-ed-mono text-[9px] tracking-wider uppercase text-zinc-400">
-                  AUTO-DRAFT
+                  {t.envelope.topBarSub}
                 </span>
               </div>
 
               <div className="px-3.5 py-2.5 space-y-1.5">
                 <div className="flex items-baseline gap-1.5 text-[11px] text-zinc-500 border-b border-zinc-200 pb-1.5">
-                  <span className="font-ed-mono uppercase text-[9px] shrink-0">To:</span>
+                  <span className="font-ed-mono uppercase text-[9px] shrink-0">
+                    {t.envelope.toPrefix}
+                  </span>
                   <span className="font-semibold text-zinc-800 truncate">{letter.bossName}</span>
                   {culpritLabel && (
                     <span className="ml-auto font-ed-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-50 shrink-0">
@@ -355,10 +363,10 @@ export function EnvelopeRevealOverlay({
               <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-ed-mono text-[9px] tracking-[0.14em] uppercase text-[#7a6850]">
-                    DELIVER IMMEDIATELY
+                    {t.envelope.deliverImmediately}
                   </div>
                   <div className="font-ed-display font-bold text-xs text-[#2b2117] truncate">
-                    To: {letter.bossName}
+                    {t.envelope.toPrefix} {letter.bossName}
                   </div>
                 </div>
                 <span
@@ -369,7 +377,7 @@ export function EnvelopeRevealOverlay({
                     backgroundColor: 'rgba(255, 59, 31, 0.08)',
                   }}
                 >
-                  RESIGNATION
+                  {t.envelope.stampResignation}
                 </span>
               </div>
             </div>
@@ -407,7 +415,7 @@ export function EnvelopeRevealOverlay({
       {isVisibleEnvelope && !isHandoff && (
         <div className="relative z-10 mt-10 flex items-center gap-3">
           <span className="font-ed-mono text-[11px] tracking-[0.14em] uppercase text-zinc-300/90">
-            {isEmerging ? 'UNSEALING LEVEL 4 DRAFT…' : '40 IMPACTS // EJECTING LETTER'}
+            {isEmerging ? t.envelope.statusUnsealing : t.envelope.statusEjecting}
           </span>
           <button
             id="envelope-skip-btn"
@@ -420,7 +428,7 @@ export function EnvelopeRevealOverlay({
               color: '#f4f4f5',
             }}
           >
-            Skip →
+            {t.envelope.skipBtn}
           </button>
         </div>
       )}

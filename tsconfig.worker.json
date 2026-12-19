@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["worker", "src/config.ts", "src/types"]
+  "include": ["worker", "src/config.ts", "src/types", "src/i18n/locale.ts"]
 }

@@ -1,4 +1,4 @@
-export const SITE_URL = 'thequitbutton.app';
+export const SITE_URL = 'iquit.click';
 
 export const BUCKET_MS = 5 * 60 * 1000; // 5-minute buckets
 export const ROLLING_WINDOW_BUCKETS = 288; // 24 hours (288 * 5m)

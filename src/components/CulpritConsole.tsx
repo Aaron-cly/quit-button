@@ -1,4 +1,5 @@
-import { CULPRITS, getCulpritLabel } from '../data/culprits';
+import { getCulpritLabel, getCulprits } from '../data/culprits';
+import { useI18n } from '../i18n/context';
 import type { CulpritId } from '../types/protocol';
 
 interface CulpritConsoleProps {
@@ -10,11 +11,13 @@ export function CulpritConsole({
   selectedCulprit,
   onSelectCulprit,
 }: CulpritConsoleProps) {
-  const activeLabel = getCulpritLabel(selectedCulprit);
+  const { locale, t } = useI18n();
+  const culprits = getCulprits(locale);
+  const activeLabel = getCulpritLabel(selectedCulprit, locale);
 
   return (
     <section
-      aria-label="What pushed you over the edge"
+      aria-label={t.culprits.ariaLabel}
       className="relative z-10 px-5 sm:px-8 py-6 space-y-3"
       style={{ backgroundColor: 'var(--desk-under)' }}
     >
@@ -24,10 +27,10 @@ export function CulpritConsole({
             className="font-ed-mono text-xs font-semibold uppercase tracking-wider block"
             style={{ color: 'var(--ink3)' }}
           >
-            What pushed you over the edge?
+            {t.culprits.heading}
           </span>
           <p className="text-xs m-0" style={{ color: 'var(--ink3)' }}>
-            Optional — tags your anonymous signal and tailors your resignation draft.
+            {t.culprits.subcopy}
           </p>
         </div>
 
@@ -36,12 +39,12 @@ export function CulpritConsole({
           className="font-ed-mono text-xs"
           style={{ color: 'var(--stamp)' }}
         >
-          {activeLabel ?? 'None selected'}
+          {activeLabel ?? t.culprits.noneSelected}
         </span>
       </div>
 
       <div id="culprit-grid" className="flex flex-wrap gap-2">
-        {CULPRITS.map((culprit) => {
+        {culprits.map((culprit) => {
           const active = selectedCulprit === culprit.id;
           return (
             <button

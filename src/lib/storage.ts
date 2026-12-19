@@ -1,3 +1,5 @@
+import { type Locale, SUPPORTED_LOCALES, getMessages, isLocale } from '../i18n';
+
 const STORAGE_KEY = 'quit_button_v1';
 
 export type SurfaceMode = 'dark' | 'light';
@@ -9,6 +11,7 @@ export interface LocalUserState {
   soundMuted: boolean;
   smashMode?: boolean;
   surfacePreference?: SurfaceMode;
+  localePreference?: Locale;
   lastFields: {
     bossName: string;
     yourName: string;
@@ -23,8 +26,11 @@ export function getTodayIsoDate(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getDefaultLastDay(now = new Date()): string {
+export function getDefaultLastDay(now = new Date(), locale: Locale = 'en'): string {
   const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  if (locale === 'zh-TW') {
+    return `${future.getFullYear()}年${future.getMonth() + 1}月${future.getDate()}日`;
+  }
   return future.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -32,17 +38,24 @@ export function getDefaultLastDay(now = new Date()): string {
   });
 }
 
-export function formatShortDate(isoDate: string): string {
+export function formatShortDate(isoDate: string, locale: Locale = 'en'): string {
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
   const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (locale === 'zh-TW') {
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+  }
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
 }
 
-export function createDefaultLocalState(now = new Date()): LocalUserState {
+export function createDefaultLocalState(
+  now = new Date(),
+  locale: Locale = 'en',
+): LocalUserState {
+  const defaults = getMessages(locale).defaults;
   return {
     firstPressDate: '',
     pressDays: [],
@@ -50,15 +63,59 @@ export function createDefaultLocalState(now = new Date()): LocalUserState {
     soundMuted: false,
     smashMode: false,
     lastFields: {
-      bossName: 'Alex',
-      yourName: 'Jordan',
-      lastDay: getDefaultLastDay(now),
+      bossName: defaults.bossName,
+      yourName: defaults.yourName,
+      lastDay: getDefaultLastDay(now, locale),
     },
   };
 }
 
-export function loadLocalState(now = new Date()): LocalUserState {
-  const fallback = createDefaultLocalState(now);
+/**
+ * When the user switches languages, seamlessly translate untouched built-in default
+ * form fields while preserving any custom boss name, user name, or date the user typed.
+ */
+export function syncUntouchedDefaultFields(
+  fields: LocalUserState['lastFields'],
+  targetLocale: Locale,
+  now = new Date(),
+): LocalUserState['lastFields'] {
+  const targetDefaults = getMessages(targetLocale).defaults;
+  const knownBossDefaults = new Set(
+    SUPPORTED_LOCALES.map((loc) => getMessages(loc).defaults.bossName),
+  );
+  const knownYourDefaults = new Set(
+    SUPPORTED_LOCALES.map((loc) => getMessages(loc).defaults.yourName),
+  );
+  const knownLastDayDefaults = new Set<string>();
+  for (const loc of SUPPORTED_LOCALES) {
+    knownLastDayDefaults.add(getDefaultLastDay(now, loc));
+    // Also tolerate a +/-1 day midnight boundary if the tab stayed open across midnight
+    knownLastDayDefaults.add(
+      getDefaultLastDay(new Date(now.getTime() - 24 * 60 * 60 * 1000), loc),
+    );
+  }
+
+  return {
+    bossName:
+      !fields.bossName.trim() || knownBossDefaults.has(fields.bossName)
+        ? targetDefaults.bossName
+        : fields.bossName,
+    yourName:
+      !fields.yourName.trim() || knownYourDefaults.has(fields.yourName)
+        ? targetDefaults.yourName
+        : fields.yourName,
+    lastDay:
+      !fields.lastDay.trim() || knownLastDayDefaults.has(fields.lastDay)
+        ? getDefaultLastDay(now, targetLocale)
+        : fields.lastDay,
+  };
+}
+
+export function loadLocalState(
+  now = new Date(),
+  defaultLocale: Locale = 'en',
+): LocalUserState {
+  const fallback = createDefaultLocalState(now, defaultLocale);
   if (typeof window === 'undefined' || !window.localStorage) return fallback;
 
   try {
@@ -78,6 +135,10 @@ export function loadLocalState(now = new Date()): LocalUserState {
         ? parsed.surfacePreference
         : undefined;
 
+    const localePreference = isLocale(parsed.localePreference)
+      ? parsed.localePreference
+      : undefined;
+
     return {
       firstPressDate,
       pressDays: Array.from(new Set(pressDays)).sort(),
@@ -88,6 +149,7 @@ export function loadLocalState(now = new Date()): LocalUserState {
       soundMuted: Boolean(parsed.soundMuted),
       smashMode: Boolean(parsed.smashMode),
       surfacePreference,
+      localePreference,
       lastFields: {
         bossName:
           typeof parsed.lastFields?.bossName === 'string' && parsed.lastFields.bossName.length <= 32
@@ -139,19 +201,21 @@ export interface RepeatCalloutInfo {
   message: string;
 }
 
-const SESSION_IMPACT_TIERS: ReadonlyArray<{ min: number; suffix: string }> = [
-  { min: 40, suffix: 'The desk has officially resigned, too.' },
-  { min: 30, suffix: "The desk didn't schedule that 4 PM sync." },
-  { min: 20, suffix: "IT doesn't cover this under normal wear and tear." },
-  { min: 10, suffix: "That's one way to clear your desk." },
-  { min: 5, suffix: 'Save some of that energy for the exit interview.' },
-];
+export function getSessionImpactMessage(
+  sessionImpacts: number,
+  locale: Locale = 'en',
+): string {
+  const copy = getMessages(locale).repeatCallout;
+  const prefix = copy.sessionPrefix(sessionImpacts);
+  let suffix: string | null = null;
+  if (sessionImpacts >= 40) suffix = copy.tiers.at40;
+  else if (sessionImpacts >= 30) suffix = copy.tiers.at30;
+  else if (sessionImpacts >= 20) suffix = copy.tiers.at20;
+  else if (sessionImpacts >= 10) suffix = copy.tiers.at10;
+  else if (sessionImpacts >= 5) suffix = copy.tiers.at5;
 
-export function getSessionImpactMessage(sessionImpacts: number): string {
-  const unit = sessionImpacts === 1 ? 'impact' : 'impacts';
-  const prefix = `${sessionImpacts} ${unit} this session.`;
-  const tier = SESSION_IMPACT_TIERS.find((t) => sessionImpacts >= t.min);
-  return tier ? `${prefix} ${tier.suffix}` : prefix;
+  if (!suffix) return prefix;
+  return locale === 'zh-TW' ? `${prefix}${suffix}` : `${prefix} ${suffix}`;
 }
 
 /**
@@ -164,27 +228,31 @@ export function getSessionImpactMessage(sessionImpacts: number): string {
 export function getRepeatCallout(
   state: LocalUserState,
   sessionImpacts: number,
+  locale: Locale = 'en',
 ): RepeatCalloutInfo | null {
-  const formattedDate = state.firstPressDate ? formatShortDate(state.firstPressDate) : 'recently';
+  const copy = getMessages(locale).repeatCallout;
+  const formattedDate = state.firstPressDate
+    ? formatShortDate(state.firstPressDate, locale)
+    : copy.recentFallback;
 
   if (state.pressDays.length >= 5) {
     return {
       tone: 'warn',
-      message: `You've hit this on ${state.pressDays.length} different days since ${formattedDate}. Just send Level 2 already.`,
+      message: copy.daysFivePlus(state.pressDays.length, formattedDate),
     };
   }
 
   if (state.pressDays.length >= 2) {
     return {
       tone: 'warn',
-      message: `Back again? Day ${state.pressDays.length} since ${formattedDate}. Still pretending it's fine?`,
+      message: copy.daysTwoPlus(state.pressDays.length, formattedDate),
     };
   }
 
   if (sessionImpacts >= 1) {
     return {
       tone: 'warn',
-      message: getSessionImpactMessage(sessionImpacts),
+      message: getSessionImpactMessage(sessionImpacts, locale),
     };
   }
 

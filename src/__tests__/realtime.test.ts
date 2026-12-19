@@ -171,7 +171,7 @@ describe('RealtimeClient resilience & network optimization', () => {
     sendBeaconMock = vi.fn().mockReturnValue(true);
 
     const mockWindow = {
-      location: { protocol: 'https:', host: 'thequitbutton.app' },
+      location: { protocol: 'https:', host: 'iquit.click' },
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
       setInterval: globalThis.setInterval.bind(globalThis),

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SITE_URL } from '../config';
-import { CULPRITS, getCulpritLabel } from '../data/culprits';
-import { SPICE_META, renderLetter } from '../data/templates';
+import { getCulpritLabel, getCulprits } from '../data/culprits';
+import { getSpiceMeta, renderLetter } from '../data/templates';
+import { useI18n } from '../i18n/context';
 import { soundEngine } from '../lib/sound';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
 import { SpiceDial } from './SpiceDial';
@@ -45,6 +46,7 @@ export function ResignationDrawer({
   autoEscalatedAt40 = false,
   suppressPeek = false,
 }: ResignationDrawerProps) {
+  const { locale, t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -64,12 +66,14 @@ export function ResignationDrawer({
         bossName,
         yourName,
         lastDay,
+        locale,
       }),
-    [culprit, spice, bossName, yourName, lastDay],
+    [culprit, spice, bossName, yourName, lastDay, locale],
   );
 
-  const meta = SPICE_META[spice];
-  const culpritLabel = getCulpritLabel(culprit);
+  const meta = getSpiceMeta(locale)[spice];
+  const culprits = getCulprits(locale);
+  const culpritLabel = getCulpritLabel(culprit, locale);
   const mailtoHref = `mailto:?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}`;
 
   useEffect(() => {
@@ -101,6 +105,7 @@ export function ResignationDrawer({
           body: letter.body,
           culpritLabel,
           wantToQuit24h,
+          locale,
         }),
       )
       .then((asset) => {
@@ -121,6 +126,7 @@ export function ResignationDrawer({
     letter.body,
     culpritLabel,
     wantToQuit24h,
+    locale,
   ]);
 
   // Close drawer or card modal with Escape key
@@ -137,7 +143,7 @@ export function ResignationDrawer({
   }, [drawerOpen, cardModalOpen, onCloseDrawer]);
 
   const handleCopy = async () => {
-    const fullText = `Subject: ${letter.subject}\n\n${letter.body}`;
+    const fullText = `${t.drawer.copySubjectPrefix}${letter.subject}\n\n${letter.body}`;
     soundEngine.playCopyClick();
     try {
       await navigator.clipboard.writeText(fullText);
@@ -179,17 +185,17 @@ export function ResignationDrawer({
     const { shareCardBlob } = await import('../lib/shareCard');
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
-      title: 'The Quit Button',
-      text: `Ejection Notice · ${SITE_URL}`,
+      title: t.shareCardModal.shareTitle,
+      text: t.shareCardModal.shareText(SITE_URL),
     });
     if (outcome === 'shared') {
-      showCardFeedback('Shared ✓');
+      showCardFeedback(t.shareCardModal.feedbackShared);
     } else if (outcome === 'copied') {
-      showCardFeedback('Copied image — paste it anywhere ✓');
+      showCardFeedback(t.shareCardModal.feedbackCopied);
     } else if (outcome === 'downloaded') {
-      showCardFeedback('Saved PNG ✓');
+      showCardFeedback(t.shareCardModal.feedbackDownloaded);
     } else if (outcome === 'failed') {
-      showCardFeedback('Long-press the image to copy or share');
+      showCardFeedback(t.shareCardModal.feedbackFailed);
     }
   };
 
@@ -202,9 +208,9 @@ export function ResignationDrawer({
       setCopiedImage(true);
       if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
       copyImgTimerRef.current = window.setTimeout(() => setCopiedImage(false), 2000);
-      showCardFeedback('Copied image — paste it anywhere ✓');
+      showCardFeedback(t.shareCardModal.feedbackCopied);
     } else {
-      showCardFeedback('Long-press the image above to copy or share');
+      showCardFeedback(t.shareCardModal.feedbackCopyUnsupported);
     }
   };
 
@@ -213,7 +219,7 @@ export function ResignationDrawer({
     soundEngine.playCopyClick();
     void import('../lib/shareCard').then(({ downloadCardBlob }) => {
       downloadCardBlob(cardBlob, cardFilename);
-      showCardFeedback('Saved PNG ✓');
+      showCardFeedback(t.shareCardModal.feedbackDownloaded);
     });
   };
 
@@ -237,7 +243,7 @@ export function ResignationDrawer({
           type="button"
           tabIndex={showPeek ? 0 : -1}
           onClick={onOpenDrawer}
-          aria-label={`Open Level ${spice} ${meta.shortLabel} resignation letter draft`}
+          aria-label={t.drawer.peekAria(spice, meta.shortLabel)}
           className={`inline-flex items-center gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-[520px] rounded-full border pl-3 pr-1.5 py-1.5 backdrop-blur-md cursor-pointer transition hover:brightness-110 active:scale-[0.98] ${
             showPeek ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
@@ -257,7 +263,7 @@ export function ResignationDrawer({
             className="font-ed-mono text-[11px] font-bold tracking-wider uppercase whitespace-nowrap shrink-0"
             style={{ color: 'var(--ink)' }}
           >
-            L{spice} · {meta.shortLabel}
+            {t.drawer.peekBadge(spice, meta.shortLabel)}
           </span>
           <span
             id="peek-preview"
@@ -270,7 +276,7 @@ export function ResignationDrawer({
             className="shrink-0 font-ed-mono text-[11px] font-bold tracking-wide uppercase px-2.5 py-1 rounded-full text-white whitespace-nowrap"
             style={{ backgroundColor: 'var(--accent)' }}
           >
-            LETTER ↑
+            {t.drawer.peekCta}
           </span>
         </button>
       </div>
@@ -280,7 +286,7 @@ export function ResignationDrawer({
         id="full-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="Resignation console"
+        aria-label={t.drawer.dialogAria}
         aria-hidden={!drawerOpen}
         className={`drawer-c drawer-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto ${
           drawerOpen
@@ -298,10 +304,10 @@ export function ResignationDrawer({
         >
           <div>
             <div className="font-ed-mono text-xs font-bold tracking-widest uppercase">
-              RESIGNATION CONSOLE
+              {t.drawer.title}
             </div>
             <div className="font-ed-mono text-xs" style={{ color: 'var(--cp-muted)' }}>
-              ZERO-LATENCY · NO ACCOUNT REQUIRED
+              {t.drawer.subtitle}
             </div>
           </div>
           <button
@@ -319,7 +325,7 @@ export function ResignationDrawer({
               color: 'var(--cp-text)',
             }}
           >
-            ↓ BACK TO BUTTON
+            {t.drawer.backToButton}
           </button>
         </div>
 
@@ -337,7 +343,7 @@ export function ResignationDrawer({
                 borderRadius: 'var(--cp-radius)',
               }}
             >
-              40 IMPACTS LOGGED // SKIPPED STRAIGHT TO LEVEL 4: UNHINGED.
+              {t.drawer.autoEscalatedBanner}
             </div>
           )}
 
@@ -349,7 +355,7 @@ export function ResignationDrawer({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="block space-y-1">
                 <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
-                  BOSS&apos;S NAME
+                  {t.drawer.bossNameLabel}
                 </span>
                 <input
                   id="field-boss"
@@ -357,7 +363,7 @@ export function ResignationDrawer({
                   value={bossName}
                   maxLength={32}
                   onChange={(e) => onChangeBossName(e.target.value)}
-                  placeholder="Alex"
+                  placeholder={t.drawer.bossNamePlaceholder}
                   className="w-full px-2.5 py-1.5 text-xs border"
                   style={{
                     backgroundColor: 'var(--cp-counter-bg)',
@@ -370,7 +376,7 @@ export function ResignationDrawer({
 
               <label className="block space-y-1">
                 <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
-                  YOUR NAME
+                  {t.drawer.yourNameLabel}
                 </span>
                 <input
                   id="field-you"
@@ -378,7 +384,7 @@ export function ResignationDrawer({
                   value={yourName}
                   maxLength={32}
                   onChange={(e) => onChangeYourName(e.target.value)}
-                  placeholder="Jordan"
+                  placeholder={t.drawer.yourNamePlaceholder}
                   className="w-full px-2.5 py-1.5 text-xs border"
                   style={{
                     backgroundColor: 'var(--cp-counter-bg)',
@@ -391,7 +397,7 @@ export function ResignationDrawer({
 
               <label className="block space-y-1">
                 <span className="font-ed-mono text-xs block" style={{ color: 'var(--cp-muted)' }}>
-                  LAST DAY (+14D)
+                  {t.drawer.lastDayLabel}
                 </span>
                 <input
                   id="field-date"
@@ -413,22 +419,22 @@ export function ResignationDrawer({
             {/* Reason Option Pills (mirrors main page CulpritConsole) */}
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between gap-2 font-ed-mono text-xs">
-                <span style={{ color: 'var(--cp-muted)' }}>REASON (OPTIONAL)</span>
+                <span style={{ color: 'var(--cp-muted)' }}>{t.drawer.reasonOptionalLabel}</span>
                 <span
                   id="drawer-culprit-readout"
                   style={{ color: culpritLabel ? 'var(--cp-text)' : 'var(--cp-muted)' }}
                 >
-                  {culpritLabel ?? 'None selected'}
+                  {culpritLabel ?? t.culprits.noneSelected}
                 </span>
               </div>
 
               <div
                 id="drawer-culprit-grid"
                 role="group"
-                aria-label="What pushed you over the edge"
+                aria-label={t.culprits.ariaLabel}
                 className="flex flex-wrap gap-1.5"
               >
-                {CULPRITS.map((item) => {
+                {culprits.map((item) => {
                   const active = culprit === item.id;
                   return (
                     <button
@@ -458,17 +464,17 @@ export function ResignationDrawer({
           <div className="rounded-xl bg-[#fafafa] text-[#18181b] border border-zinc-300 shadow-lg overflow-hidden select-text">
             <div className="px-3.5 py-2.5 bg-zinc-100 border-b border-zinc-200 space-y-1 text-xs">
               <div className="flex gap-2">
-                <span className="text-zinc-500 w-14 shrink-0">To:</span>
+                <span className="text-zinc-500 w-14 shrink-0">{t.drawer.toLabel}</span>
                 <span id="draft-to" className="font-medium truncate">
                   {letter.bossName}
                 </span>
               </div>
               <div className="flex gap-2">
-                <span className="text-zinc-500 w-14 shrink-0">From:</span>
+                <span className="text-zinc-500 w-14 shrink-0">{t.drawer.fromLabel}</span>
                 <span className="font-medium truncate">{letter.yourName}</span>
               </div>
               <div className="flex gap-2">
-                <span className="text-zinc-500 w-14 shrink-0">Subject:</span>
+                <span className="text-zinc-500 w-14 shrink-0">{t.drawer.subjectLabel}</span>
                 <span id="draft-subject" className="font-semibold">
                   {letter.subject}
                 </span>
@@ -480,7 +486,8 @@ export function ResignationDrawer({
             {culpritLabel && (
               <div className="px-3.5 sm:px-4 pb-3.5">
                 <span className="inline-block font-ed-mono text-xs font-bold uppercase tracking-wider px-2 py-1 rounded bg-zinc-900 text-zinc-50">
-                  TRIGGER: {culpritLabel}
+                  {t.drawer.triggerPrefix}
+                  {culpritLabel}
                 </span>
               </div>
             )}
@@ -500,7 +507,7 @@ export function ResignationDrawer({
                 borderRadius: 'var(--cp-radius)',
               }}
             >
-              {copied ? 'COPIED ✓' : 'COPY TEXT'}
+              {copied ? t.drawer.copiedBtn : t.drawer.copyTextBtn}
             </button>
 
             <a
@@ -514,7 +521,7 @@ export function ResignationDrawer({
                 borderRadius: 'var(--cp-radius)',
               }}
             >
-              OPEN EMAIL
+              {t.drawer.openEmailBtn}
             </a>
 
             <button
@@ -530,7 +537,7 @@ export function ResignationDrawer({
                 borderRadius: 'var(--cp-radius)',
               }}
             >
-              4:5 CARD ↗
+              {t.drawer.cardBtn}
             </button>
           </div>
         </div>
@@ -542,7 +549,7 @@ export function ResignationDrawer({
           id="share-card-modal"
           role="dialog"
           aria-modal="true"
-          aria-label="4:5 Share Card preview"
+          aria-label={t.shareCardModal.dialogAria}
           className="drawer-c fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           style={{ backgroundColor: 'rgba(8, 11, 13, 0.92)' }}
         >
@@ -557,10 +564,10 @@ export function ResignationDrawer({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-ed-mono text-xs font-bold uppercase tracking-wider m-0">
-                  4:5 SHARE CARD
+                  {t.shareCardModal.title}
                 </h2>
                 <p className="font-ed-mono text-xs m-0" style={{ color: 'var(--cp-muted)' }}>
-                  1080×1350 PNG · READY FOR GROUP CHATS
+                  {t.shareCardModal.subtitle}
                 </p>
               </div>
               <button
@@ -574,7 +581,7 @@ export function ResignationDrawer({
                   color: 'var(--cp-text)',
                 }}
               >
-                ✕ CLOSE
+                {t.shareCardModal.closeBtn}
               </button>
             </div>
 
@@ -590,14 +597,14 @@ export function ResignationDrawer({
                   <img
                     id="share-canvas"
                     src={cardPreviewUrl}
-                    alt={`4:5 resignation card — Level ${spice}: ${meta.name}`}
+                    alt={t.shareCardModal.imgAlt(spice, meta.name)}
                     className="w-full h-full block object-contain select-auto"
                     style={{ WebkitTouchCallout: 'default' }}
                   />
                 )}
               </div>
               <p className="font-ed-mono text-[10px] m-0" style={{ color: 'var(--cp-muted)' }}>
-                Tip: long-press image on phone to Copy, Share, or Save to Photos
+                {t.shareCardModal.longPressTip}
               </p>
             </div>
 
@@ -613,7 +620,7 @@ export function ResignationDrawer({
                   borderRadius: 'var(--cp-radius)',
                 }}
               >
-                SHARE CARD →
+                {t.shareCardModal.shareCardBtn}
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -630,7 +637,7 @@ export function ResignationDrawer({
                     borderRadius: 'var(--cp-radius)',
                   }}
                 >
-                  {copiedImage ? 'COPIED IMAGE ✓' : 'COPY IMAGE'}
+                  {copiedImage ? t.shareCardModal.copiedImageBtn : t.shareCardModal.copyImageBtn}
                 </button>
 
                 <button
@@ -646,7 +653,7 @@ export function ResignationDrawer({
                     borderRadius: 'var(--cp-radius)',
                   }}
                 >
-                  SAVE PNG
+                  {t.shareCardModal.savePngBtn}
                 </button>
               </div>
 

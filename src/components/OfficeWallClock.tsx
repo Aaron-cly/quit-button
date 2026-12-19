@@ -1,10 +1,13 @@
+import { useI18n } from '../i18n/context';
+
 export function OfficeWallClock() {
+  const { t } = useI18n();
   return (
     <div
       id="office-wall-clock"
       aria-hidden="true"
       className="shrink-0 pointer-events-none flex flex-col items-center"
-      title="4:47 PM"
+      title={t.hero.clockTitle}
     >
       <svg viewBox="0 0 96 96" className="w-16 h-16 sm:w-20 sm:h-20 drop-shadow-md" fill="none">
         <circle cx="50" cy="51" r="35" fill="rgba(0,0,0,0.18)" />

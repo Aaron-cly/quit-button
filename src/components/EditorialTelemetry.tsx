@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCulpritLabel } from '../data/culprits';
+import { type Locale, type Messages, localizeLocation } from '../i18n';
+import { useI18n } from '../i18n/context';
 import {
   type FeedRow,
   buildFeedRows,
@@ -17,28 +19,34 @@ interface EditorialTelemetryProps {
   selectedCulprit: CulpritId | null;
 }
 
-function formatRelativeTime(ts: number, now: number): string {
+function formatRelativeTime(ts: number, now: number, t: Messages): string {
   const diffSec = Math.max(0, Math.floor((now - ts) / 1000));
-  if (diffSec < 45) return 'Just now';
+  if (diffSec < 45) return t.telemetry.relJustNow;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return t.telemetry.relMinutesAgo(diffMin);
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return t.telemetry.relHoursAgo(diffHr);
   const diffDays = Math.floor(diffHr / 24);
-  return `${diffDays}d ago`;
+  return t.telemetry.relDaysAgo(diffDays);
 }
 
-function renderRowDetail(row: FeedRow): string {
-  const culpritLabel = getCulpritLabel(row.culprit);
-  const quoted = culpritLabel ? formatQuotedCulprit(culpritLabel) : null;
+function renderRowDetail(row: FeedRow, locale: Locale, t: Messages): string {
+  const culpritLabel = getCulpritLabel(row.culprit, locale);
+  const quoted = culpritLabel ? formatQuotedCulprit(culpritLabel, locale) : null;
 
   if (row.milestone === 'button-broken') {
-    const base = row.count > 1 ? `${row.count}× broke the button (40×)` : 'Broke the button (40×)';
+    const base =
+      row.count > 1
+        ? t.telemetry.detailButtonBrokenMulti(row.count)
+        : t.telemetry.detailButtonBrokenSingle;
     return quoted ? `${base} — ${quoted}` : base;
   }
 
   if (row.milestone === 'desk-shattered') {
-    const base = row.count > 1 ? `${row.count}× shattered the desk` : 'Shattered the desk';
+    const base =
+      row.count > 1
+        ? t.telemetry.detailDeskShatteredMulti(row.count)
+        : t.telemetry.detailDeskShatteredSingle;
     return quoted ? `${base} — ${quoted}` : base;
   }
 
@@ -46,7 +54,7 @@ function renderRowDetail(row: FeedRow): string {
     return row.count > 1 ? `${row.count}× ${quoted}` : quoted;
   }
 
-  return row.count > 1 ? `${row.count} presses` : 'Hit the button';
+  return row.count > 1 ? t.telemetry.detailPressMulti(row.count) : t.telemetry.detailPressSingle;
 }
 
 export function EditorialTelemetry({
@@ -57,6 +65,7 @@ export function EditorialTelemetry({
   topCulprits,
   selectedCulprit,
 }: EditorialTelemetryProps) {
+  const { locale, t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -66,15 +75,18 @@ export function EditorialTelemetry({
 
   const isOnline = activeUsers !== null && activeUsers > 0;
   const visibleRows = useMemo(() => buildFeedRows(recentEvents, 3), [recentEvents]);
-  const topReasons = useMemo(() => computeTopCulpritShares(topCulprits, 3), [topCulprits]);
+  const topReasons = useMemo(
+    () => computeTopCulpritShares(topCulprits, 3, locale),
+    [topCulprits, locale],
+  );
 
   let presenceLabel: string;
   if (lastSignalAt !== null) {
-    const rel = formatRelativeTime(lastSignalAt, now);
+    const rel = formatRelativeTime(lastSignalAt, now, t);
     presenceLabel =
-      rel === 'Just now' ? 'Last signal just now · Live log' : `Last signal ${rel} · Recent log`;
+      rel === t.telemetry.relJustNow ? t.telemetry.presenceJustNow : t.telemetry.presenceRecent(rel);
   } else {
-    presenceLabel = 'Standing by · Quiet desk';
+    presenceLabel = t.telemetry.presenceStandingBy;
   }
 
   return (
@@ -90,7 +102,7 @@ export function EditorialTelemetry({
             {wantToQuit24h.toLocaleString('en-US')}
           </strong>
           <span className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--ink3)' }}>
-            Want to quit in the last 24h
+            {t.telemetry.wantToQuit24hLabel}
           </span>
         </div>
 
@@ -108,7 +120,7 @@ export function EditorialTelemetry({
             <span>{activeUsers !== null ? activeUsers.toLocaleString('en-US') : '—'}</span>
           </strong>
           <span className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--ink3)' }}>
-            Clicking the button right now
+            {t.telemetry.clickingRightNowLabel}
           </span>
         </div>
       </div>
@@ -121,9 +133,9 @@ export function EditorialTelemetry({
           style={{ borderColor: 'var(--rule2)' }}
         >
           <div className="flex items-center justify-between gap-2 text-[11px] font-ed-mono uppercase tracking-[0.06em]">
-            <span style={{ color: 'var(--ink2)' }}>Top reasons · 24h</span>
+            <span style={{ color: 'var(--ink2)' }}>{t.telemetry.topReasonsHeading}</span>
             <span className="shrink-0 tabular-nums" style={{ color: 'var(--ink3)' }}>
-              {topReasons.totalTagged.toLocaleString('en-US')} tagged
+              {t.telemetry.topReasonsTagged(topReasons.totalTagged.toLocaleString('en-US'))}
             </span>
           </div>
 
@@ -170,7 +182,7 @@ export function EditorialTelemetry({
           className="pt-2.5 border-t text-[11px] font-ed-mono"
           style={{ borderColor: 'var(--rule2)', color: 'var(--ink3)' }}
         >
-          Top reasons · 24h — pick what pushed you over the edge below.
+          {t.telemetry.topReasonsEmpty}
         </div>
       ) : null}
 
@@ -193,12 +205,13 @@ export function EditorialTelemetry({
               className="pl-2.5 border-l-2 py-0.5 leading-snug"
               style={{ borderColor: 'var(--rule)', color: 'var(--ink3)' }}
             >
-              No signals logged yet — lift the guard to send the first one.
+              {t.telemetry.emptyLog}
             </li>
           ) : (
             visibleRows.map((row) => {
-              const relTime = formatRelativeTime(row.ts, now);
-              const detail = renderRowDetail(row);
+              const relTime = formatRelativeTime(row.ts, now, t);
+              const detail = renderRowDetail(row, locale, t);
+              const displayLocation = localizeLocation(row.location, locale);
               const hasMilestone = Boolean(row.milestone);
 
               const borderColor = row.live
@@ -219,7 +232,7 @@ export function EditorialTelemetry({
                 >
                   <span className="min-w-0 flex-1 leading-snug break-words">
                     <span className="font-semibold" style={{ color: cityColor }}>
-                      {row.location}
+                      {displayLocation}
                     </span>
                     <span style={{ color: detailColor }}> · {detail}</span>
                   </span>

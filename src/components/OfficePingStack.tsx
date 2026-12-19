@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/context';
 import type { OfficePing } from '../lib/officeIntervention';
 
 interface OfficePingStackProps {
@@ -6,6 +7,7 @@ interface OfficePingStackProps {
 }
 
 export function OfficePingStack({ pings, onDismiss }: OfficePingStackProps) {
+  const { t } = useI18n();
   if (pings.length === 0) return null;
 
   return (
@@ -64,7 +66,7 @@ export function OfficePingStack({ pings, onDismiss }: OfficePingStackProps) {
                     <button
                       type="button"
                       onClick={() => onDismiss(ping.id)}
-                      aria-label={`Dismiss notification from ${ping.sender}`}
+                      aria-label={t.officePing.dismissAria(ping.sender)}
                       className="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer transition hover:opacity-80"
                       style={{ color: 'var(--ink3)' }}
                     >

@@ -1,5 +1,6 @@
 import { SITE_URL } from '../config';
-import { SPICE_META } from '../data/templates';
+import { getSpiceMeta } from '../data/templates';
+import { type Locale, getMessages } from '../i18n';
 import type { SpiceLevel } from '../types/protocol';
 
 export interface ShareCardData {
@@ -10,13 +11,17 @@ export interface ShareCardData {
   body: string;
   culpritLabel: string | null;
   wantToQuit24h: number;
+  locale?: Locale;
 }
 
 const CARD_W = 1080;
 const CARD_H = 1350;
-const DISPLAY_FONT = 'Georgia, "Iowan Old Style", "Palatino Linotype", ui-serif, serif';
-const MONO_FONT = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-const SANS_FONT = 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const DISPLAY_FONT =
+  'Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang TC", "Noto Serif TC", "Noto Sans TC", "Microsoft JhengHei", ui-serif, serif';
+const MONO_FONT =
+  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace';
+const SANS_FONT =
+  'ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -60,8 +65,68 @@ function drawTopRoundedRect(
   ctx.closePath();
 }
 
-function wrapTextParagraphs(
-  ctx: CanvasRenderingContext2D,
+const NO_LINE_START_RE = /^[，。！？、；：」』）】〉》…—～·.,!?;:\])}]$/;
+const NO_LINE_END_RE = /^[「『（【〈《]$/;
+const CJK_CHAR_RE = /[\u3000-\u303F\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+
+interface WrapToken {
+  text: string;
+  isSpace: boolean;
+}
+
+function tokenizeForWrap(paragraph: string): WrapToken[] {
+  const raw: WrapToken[] = [];
+  const pattern = /(\s+|[A-Za-z0-9@#&_/\\+-]+(?:['’][A-Za-z0-9]+)*|[\s\S])/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(paragraph)) !== null) {
+    const token = match[0];
+    raw.push({ text: token, isSpace: /^\s+$/.test(token) });
+  }
+
+  // Merge prohibited line-start punctuation onto the preceding non-space token,
+  // and prohibited line-end opening quotes onto the following non-space token.
+  const merged: WrapToken[] = [];
+  let pendingPrefix = '';
+
+  for (const tok of raw) {
+    if (tok.isSpace) {
+      if (pendingPrefix) {
+        merged.push({ text: pendingPrefix, isSpace: false });
+        pendingPrefix = '';
+      }
+      merged.push({ text: ' ', isSpace: true });
+      continue;
+    }
+
+    if (NO_LINE_START_RE.test(tok.text)) {
+      if (pendingPrefix) {
+        pendingPrefix += tok.text;
+      } else if (merged.length > 0 && !merged[merged.length - 1].isSpace) {
+        merged[merged.length - 1].text += tok.text;
+      } else {
+        merged.push({ text: tok.text, isSpace: false });
+      }
+      continue;
+    }
+
+    if (NO_LINE_END_RE.test(tok.text)) {
+      pendingPrefix += tok.text;
+      continue;
+    }
+
+    merged.push({ text: pendingPrefix + tok.text, isSpace: false });
+    pendingPrefix = '';
+  }
+
+  if (pendingPrefix) {
+    merged.push({ text: pendingPrefix, isSpace: false });
+  }
+
+  return merged;
+}
+
+export function wrapTextParagraphs(
+  ctx: Pick<CanvasRenderingContext2D, 'measureText'>,
   text: string,
   maxWidth: number,
 ): string[] {
@@ -75,22 +140,36 @@ function wrapTextParagraphs(
       continue;
     }
 
-    const words = trimmed.split(/\s+/);
+    const tokens = tokenizeForWrap(trimmed);
     let current = '';
 
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
+    for (const tok of tokens) {
+      if (tok.isSpace) {
+        if (!current) continue;
+        // Tentatively append a single space only when there is room; trailing spaces are trimmed on push
+        if (ctx.measureText(`${current} `).width <= maxWidth) {
+          current += ' ';
+        } else {
+          lines.push(current.trimEnd());
+          current = '';
+        }
+        continue;
+      }
+
+      const candidate = current + tok.text;
       if (ctx.measureText(candidate).width <= maxWidth) {
         current = candidate;
       } else {
-        if (current) {
-          lines.push(current);
+        const flushed = current.trimEnd();
+        if (flushed) {
+          lines.push(flushed);
           current = '';
         }
+
         // Handle ultra-long single tokens (e.g., 32-char unbroken string)
-        if (ctx.measureText(word).width > maxWidth) {
+        if (ctx.measureText(tok.text).width > maxWidth) {
           let chunk = '';
-          for (const ch of word) {
+          for (const ch of tok.text) {
             if (ctx.measureText(chunk + ch).width <= maxWidth) {
               chunk += ch;
             } else {
@@ -100,12 +179,13 @@ function wrapTextParagraphs(
           }
           current = chunk;
         } else {
-          current = word;
+          current = tok.text;
         }
       }
     }
 
-    if (current) lines.push(current);
+    const finalLine = current.trimEnd();
+    if (finalLine) lines.push(finalLine);
   }
 
   return lines;
@@ -137,7 +217,9 @@ export async function renderShareCardToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const meta = SPICE_META[data.spice];
+  const locale = data.locale ?? 'en';
+  const copy = getMessages(locale).shareCardCanvas;
+  const meta = getSpiceMeta(locale)[data.spice];
 
   // 1. Outer Frame (0, 0, 1080, 1350)
   ctx.fillStyle = '#111214';
@@ -158,10 +240,10 @@ export async function renderShareCardToCanvas(
   ctx.font = `700 28px ${MONO_FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('EJECTION NOTICE', 112, 93);
+  ctx.fillText(copy.ejectionNotice, 112, 93);
 
   // Spice Pill (top right)
-  const spiceText = `LEVEL ${data.spice} // ${meta.name}`;
+  const spiceText = copy.spicePill(data.spice, meta.name);
   ctx.font = `700 22px ${MONO_FONT}`;
   const pillTextW = ctx.measureText(spiceText).width;
   const pillW = pillTextW + 44;
@@ -217,9 +299,9 @@ export async function renderShareCardToCanvas(
     ctx.fillText(truncateToWidth(ctx, value, maxHeaderValW), valueX, y);
   };
 
-  drawHeaderRow('To:', data.bossName, 222, false);
-  drawHeaderRow('From:', data.yourName, 274, false);
-  drawHeaderRow('Subject:', data.subject, 326, true);
+  drawHeaderRow(copy.toLabel, data.bossName, 222, false);
+  drawHeaderRow(copy.fromLabel, data.yourName, 274, false);
+  drawHeaderRow(copy.subjectLabel, data.subject, 326, true);
 
   // 4. Email Body (x: 112, y: 432+, maxW: 856) with deterministic fit guarantee
   const bodyX = 112;
@@ -262,7 +344,7 @@ export async function renderShareCardToCanvas(
 
   // 5. Optional Culprit Stamp (bottom-left of email card)
   if (data.culpritLabel) {
-    const stampText = `TRIGGER: ${data.culpritLabel.toUpperCase()}`;
+    const stampText = copy.triggerPill(data.culpritLabel);
     ctx.font = `700 22px ${MONO_FONT}`;
     const stampTextW = ctx.measureText(stampText).width;
     const stampW = Math.min(cardW - 96, stampTextW + 40);
@@ -290,7 +372,7 @@ export async function renderShareCardToCanvas(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8e929b';
   ctx.font = `600 24px ${MONO_FONT}`;
-  ctx.fillText(`1 OF ${countDisplay} WHO WANTED TO QUIT TODAY`, 64, 1266);
+  ctx.fillText(copy.footerCount(countDisplay), 64, 1266);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
@@ -451,6 +533,7 @@ export async function shareOrDownloadCard(
   canvas: HTMLCanvasElement,
   spice: SpiceLevel,
   preferNativeShare = true,
+  locale: Locale = 'en',
 ): Promise<CardShareOutcome> {
   const blob = await exportShareCardBlob(canvas);
   if (!blob) return 'failed';
@@ -458,10 +541,11 @@ export async function shareOrDownloadCard(
   const filename = `the-quit-button-level-${spice}.png`;
   if (!preferNativeShare) return downloadCardBlob(blob, filename);
 
+  const modalCopy = getMessages(locale).shareCardModal;
   return shareCardBlob(blob, {
     filename,
-    title: 'The Quit Button',
-    text: `Ejection Notice · ${SITE_URL}`,
+    title: modalCopy.shareTitle,
+    text: modalCopy.shareText(SITE_URL),
   });
 }
 
@@ -473,6 +557,7 @@ export interface FriendCheckInCardData {
   cardHeadline: string;
   cardFooterNote: string;
   shareText: string;
+  locale?: Locale;
 }
 
 export async function renderFriendCheckInCardToCanvas(
@@ -491,6 +576,9 @@ export async function renderFriendCheckInCardToCanvas(
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const locale = data.locale ?? 'en';
+  const copy = getMessages(locale).shareCardCanvas;
 
   // 1. Outer Dark Frame (0, 0, 1080, 1350)
   ctx.fillStyle = '#111214';
@@ -511,10 +599,10 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.font = `700 28px ${MONO_FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('SOS // FRIEND CHECK-IN', 112, 93);
+  ctx.fillText(copy.sosHeader, 112, 93);
 
   // Slams Pill (top right)
-  const pillText = `${data.sessionImpacts} SLAMS`;
+  const pillText = copy.slamsPill(data.sessionImpacts);
   ctx.font = `700 22px ${MONO_FONT}`;
   const pillW = ctx.measureText(pillText).width + 44;
   const pillH = 48;
@@ -551,7 +639,7 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.fillRect(cardX, cardY + headerH, cardW, 2);
 
   // Wellness Check Stamp inside card header
-  const stampText = 'WELLNESS CHECK';
+  const stampText = copy.wellnessStamp;
   ctx.font = `700 22px ${MONO_FONT}`;
   const stampW = ctx.measureText(stampText).width + 36;
   const stampH = 46;
@@ -573,7 +661,7 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.fillStyle = '#71717a';
   ctx.font = `600 22px ${MONO_FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText('CASE #QB-447 · 4:48 PM', cardX + cardW - 48, cardY + headerH / 2 + 1);
+  ctx.fillText(copy.caseStamp, cardX + cardW - 48, cardY + headerH / 2 + 1);
 
   // 4. Big Display Headline
   const contentX = 112;
@@ -581,7 +669,7 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#13212a';
-  ctx.font = `700 62px ${DISPLAY_FONT}`;
+  ctx.font = `700 ${locale === 'zh-TW' ? 56 : 62}px ${DISPLAY_FONT}`;
 
   const headlineLines = wrapTextParagraphs(ctx, data.cardHeadline, contentW);
   let cursorY = cardY + headerH + 108;
@@ -600,10 +688,14 @@ export async function renderFriendCheckInCardToCanvas(
   const cellW = (contentW - gap) / 2;
   const cellH = 144;
   const stats = [
-    { label: 'BUTTON SLAMS', value: `${data.sessionImpacts}x`, accent: true },
-    { label: 'DESKS SHATTERED', value: `${data.desksDestroyed}`, accent: false },
-    { label: 'RAGE VELOCITY', value: `${data.slamsPerSec} / sec`, accent: false },
-    { label: 'CITED TRIGGER', value: data.culpritLabel, accent: false },
+    { label: copy.statSlams, value: `${data.sessionImpacts}x`, accent: true },
+    { label: copy.statDesks, value: `${data.desksDestroyed}`, accent: false },
+    {
+      label: copy.statVelocity,
+      value: copy.statVelocityValue(data.slamsPerSec),
+      accent: false,
+    },
+    { label: copy.statTrigger, value: data.culpritLabel, accent: false },
   ];
 
   stats.forEach((stat, idx) => {
@@ -626,8 +718,9 @@ export async function renderFriendCheckInCardToCanvas(
     ctx.fillText(stat.label, x + 28, y + 48);
 
     ctx.fillStyle = stat.accent ? '#d92b14' : '#18181b';
-    const isLongVal = stat.value.length > 14;
-    ctx.font = `700 ${isLongVal ? 30 : 42}px ${isLongVal ? SANS_FONT : MONO_FONT}`;
+    const hasCjk = CJK_CHAR_RE.test(stat.value);
+    const isLongVal = stat.value.length > 14 || (hasCjk && stat.value.length > 6);
+    ctx.font = `700 ${isLongVal ? 30 : 42}px ${isLongVal || hasCjk ? SANS_FONT : MONO_FONT}`;
     ctx.fillText(truncateToWidth(ctx, stat.value, cellW - 56), x + 28, y + 106);
   });
 
@@ -643,7 +736,7 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8e929b';
   ctx.font = `600 24px ${MONO_FONT}`;
-  ctx.fillText('SEND HELP · FORWARD TO A FRIEND', 64, 1266);
+  ctx.fillText(copy.sosFooter, 64, 1266);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
@@ -680,9 +773,10 @@ export async function shareOrDownloadFriendCard(
   const filename = `the-quit-button-sos-${data.sessionImpacts}x.png`;
   if (!preferNativeShare) return downloadCardBlob(blob, filename);
 
+  const copy = getMessages(data.locale ?? 'en').shareCardCanvas;
   return shareCardBlob(blob, {
     filename,
-    title: 'Bro, check on me — The Quit Button',
+    title: copy.friendShareTitle,
     text: data.shareText,
   });
 }

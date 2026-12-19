@@ -1,4 +1,5 @@
 import { getCulpritLabel } from '../data/culprits';
+import type { Locale } from '../i18n';
 import type {
   CulpritTally,
   SignalMilestone,
@@ -29,8 +30,17 @@ export interface TopCulpritSummary {
   items: CulpritShare[];
 }
 
-export function formatQuotedCulprit(label: string): string {
+export function formatQuotedCulprit(label: string, locale: Locale = 'en'): string {
   const trimmed = label.trim();
+  if (locale === 'zh-TW') {
+    if (
+      (trimmed.startsWith('「') && trimmed.endsWith('」')) ||
+      (trimmed.startsWith('"') && trimmed.endsWith('"'))
+    ) {
+      return trimmed;
+    }
+    return `「${trimmed}」`;
+  }
   if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
     return trimmed;
   }
@@ -86,6 +96,7 @@ export function buildFeedRows(events: readonly TickerEvent[], maxRows = 3): Feed
 export function computeTopCulpritShares(
   tallies: readonly CulpritTally[] | undefined,
   maxItems = 3,
+  locale: Locale = 'en',
 ): TopCulpritSummary {
   if (!tallies || tallies.length === 0 || maxItems <= 0) {
     return { totalTagged: 0, items: [] };
@@ -93,7 +104,7 @@ export function computeTopCulpritShares(
 
   const valid = tallies
     .map((entry) => {
-      const label = getCulpritLabel(entry.culprit);
+      const label = getCulpritLabel(entry.culprit, locale);
       if (!label || !Number.isFinite(entry.count) || entry.count <= 0) {
         return null;
       }

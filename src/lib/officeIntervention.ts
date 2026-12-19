@@ -1,4 +1,5 @@
 import { SITE_URL } from '../config';
+import { type Locale, getMessages } from '../i18n';
 import { SHATTER_HITS } from './deskPhysics';
 
 export const REASON_MODAL_HITS = SHATTER_HITS;
@@ -26,6 +27,7 @@ export interface CheckInReportInput {
   elapsedMs: number;
   culpritLabel: string | null;
   smashMode?: boolean;
+  locale?: Locale;
 }
 
 export interface CheckInReport {
@@ -41,24 +43,26 @@ export interface CheckInReport {
   shareText: string;
 }
 
-const QUICK_SYNC_PING: OfficePing = {
-  id: 'ping-20-quick-sync',
-  triggerHits: QUICK_SYNC_PING_HITS,
-  sender: 'Karen · People Ops',
-  initials: 'KP',
-  channel: 'Calendar Invite',
-  timestamp: '4:48 PM',
-  message: 'Quick 15-min Sync (Mandatory) — Today, 4:48 PM. Please bring your badge.',
-  urgency: 'normal',
-};
-
 /**
  * Returns the hidden fake office ping for exact milestone counts.
  * Hits 1-19 stay silent so the tabletop shatter arc stays uninterrupted.
  */
-export function getOfficePingForImpact(sessionImpacts: number): OfficePing | null {
+export function getOfficePingForImpact(
+  sessionImpacts: number,
+  locale: Locale = 'en',
+): OfficePing | null {
   if (sessionImpacts === QUICK_SYNC_PING_HITS) {
-    return QUICK_SYNC_PING;
+    const ping = getMessages(locale).officePing;
+    return {
+      id: 'ping-20-quick-sync',
+      triggerHits: QUICK_SYNC_PING_HITS,
+      sender: ping.sender,
+      initials: ping.initials,
+      channel: ping.channel,
+      timestamp: ping.timestamp,
+      message: ping.message,
+      urgency: 'normal',
+    };
   }
   return null;
 }
@@ -67,6 +71,9 @@ export function getOfficePingForImpact(sessionImpacts: number): OfficePing | nul
  * Builds the 60x deadpan wellness check-in dossier & shareable friend SOS card data.
  */
 export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
+  const locale = input.locale ?? 'en';
+  const copy = getMessages(locale).checkIn;
+
   const sessionImpacts = Math.max(1, Math.floor(input.sessionImpacts));
   const desksDestroyed = Math.max(0, Math.floor(input.desksDestroyed));
   const safeElapsedMs = Math.max(1000, input.elapsedMs);
@@ -77,29 +84,27 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
   const culpritLabel =
     input.culpritLabel && input.culpritLabel.trim().length > 0
       ? input.culpritLabel.trim()
-      : 'Unspecified burnout';
+      : copy.unspecifiedBurnout;
 
   const deskPhrase =
     desksDestroyed === 0
-      ? 'desk somehow intact'
+      ? copy.deskPhraseZero
       : desksDestroyed === 1
-        ? '1 desk shattered'
-        : `${desksDestroyed} desks shattered`;
+        ? copy.deskPhraseOne
+        : copy.deskPhraseMany(desksDestroyed);
 
   const subcopy =
     desksDestroyed >= 2
-      ? `You broke ${desksDestroyed} desks in one sitting. Close Slack, drink water, and send this card to a friend so they know to check on you.`
+      ? copy.subcopyMultiDesk(desksDestroyed)
       : input.smashMode
-        ? `${sessionImpacts} straight slams with zero interruptions is past catharsis. Send this card to a friend so they know to check on you.`
-        : 'Sixty slams on a browser button is past catharsis. Send this card to a friend so they know to check on you.';
+        ? copy.subcopySmash(sessionImpacts)
+        : copy.subcopyDefault;
 
-  const cardHeadline = `I just slammed The Quit Button ${sessionImpacts} times. Please check on me.`;
+  const cardHeadline = copy.cardHeadline(sessionImpacts);
   const cardFooterNote =
-    desksDestroyed >= 2
-      ? `${desksDestroyed} desks gone. Coffee everywhere. Send help (or a job posting).`
-      : 'Coffee spilled. Keycaps gone. Send coffee (or a job posting).';
+    desksDestroyed >= 2 ? copy.cardFooterMultiDesk(desksDestroyed) : copy.cardFooterDefault;
 
-  const shareText = `I just slammed The Quit Button ${sessionImpacts} times (${deskPhrase} · trigger: ${culpritLabel}). Please check on me. ${SITE_URL}`;
+  const shareText = copy.shareText(sessionImpacts, deskPhrase, culpritLabel, SITE_URL);
 
   return {
     sessionImpacts,
@@ -107,7 +112,7 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
     elapsedSec,
     slamsPerSec,
     culpritLabel,
-    headline: 'Bro, you should talk to someone.',
+    headline: copy.headline,
     subcopy,
     cardHeadline,
     cardFooterNote,

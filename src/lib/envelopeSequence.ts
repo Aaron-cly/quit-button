@@ -145,5 +145,5 @@ export function getLetterPreviewExcerpt(body: string, maxChars = 165): string {
   const slice = normalized.slice(0, maxChars);
   const lastBreak = Math.max(slice.lastIndexOf(' '), slice.lastIndexOf('\n'));
   const cut = lastBreak >= Math.floor(maxChars * 0.65) ? slice.slice(0, lastBreak) : slice;
-  return `${cut.replace(/[.,;:—–-]+$/, '').trimEnd()}…`;
+  return `${cut.replace(/[.,;:—–\-，。、；：！？…]+$/, '').trimEnd()}…`;
 }

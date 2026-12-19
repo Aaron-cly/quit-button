@@ -25,6 +25,8 @@ describe('officeIntervention', () => {
     const ping = getOfficePingForImpact(QUICK_SYNC_PING_HITS);
     expect(ping).not.toBeNull();
     expect(ping?.triggerHits).toBe(20);
+    expect(ping?.sender).toBe('Karen · HR');
+    expect(ping?.initials).toBe('KH');
     expect(ping?.channel).toBe('Calendar Invite');
     expect(ping?.message).toContain('Quick 15-min Sync');
   });
@@ -56,6 +58,7 @@ describe('officeIntervention', () => {
     expect(report.shareText).toContain('100 times');
     expect(report.shareText).toContain('1 desk shattered');
     expect(report.shareText).toContain('Pointless meeting');
+    expect(report.shareText).toContain('iquit.click');
   });
 
   it('builds a 60x check-in report with live stats, culprit fallback, and friend share text', () => {
@@ -91,5 +94,6 @@ describe('officeIntervention', () => {
     expect(report.cardFooterNote).toContain('3 desks gone');
     expect(report.shareText).toContain('3 desks shattered');
     expect(report.shareText).toContain('Pointless meeting');
+    expect(report.shareText).toContain('iquit.click');
   });
 });

@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/context';
 import type { CheckInReport } from '../lib/officeIntervention';
 import {
   copyCardBlobToClipboard,
@@ -30,6 +31,7 @@ export function CheckInModal({
   onOpenUnhingedDraft,
   onResetDesk,
 }: CheckInModalProps) {
+  const { locale, t } = useI18n();
   const feedbackTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const copyImgTimerRef = useRef<number | null>(null);
@@ -67,6 +69,7 @@ export function CheckInModal({
       cardHeadline: report.cardHeadline,
       cardFooterNote: report.cardFooterNote,
       shareText: report.shareText,
+      locale,
     }).then((asset) => {
       if (cancelled || !asset) return;
       setCardBlob(asset.blob);
@@ -85,6 +88,7 @@ export function CheckInModal({
     report.cardHeadline,
     report.cardFooterNote,
     report.shareText,
+    locale,
   ]);
 
   useEffect(() => {
@@ -143,17 +147,17 @@ export function CheckInModal({
     soundEngine.playCopyClick();
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
-      title: 'Bro, check on me — The Quit Button',
+      title: t.shareCardCanvas.friendShareTitle,
       text: report.shareText,
     });
     if (outcome === 'shared') {
-      setTemporaryFeedback('Shared ✓');
+      setTemporaryFeedback(t.checkIn.feedbackShared);
     } else if (outcome === 'copied') {
-      setTemporaryFeedback('Copied image — paste it in the group chat ✓');
+      setTemporaryFeedback(t.checkIn.feedbackCopied);
     } else if (outcome === 'downloaded') {
-      setTemporaryFeedback('Saved PNG — drop it in the group chat ✓');
+      setTemporaryFeedback(t.checkIn.feedbackDownloaded);
     } else if (outcome === 'failed') {
-      setTemporaryFeedback('Long-press the image to copy or share');
+      setTemporaryFeedback(t.checkIn.feedbackFailed);
     }
   };
 
@@ -165,9 +169,9 @@ export function CheckInModal({
       setCopiedImage(true);
       if (copyImgTimerRef.current !== null) window.clearTimeout(copyImgTimerRef.current);
       copyImgTimerRef.current = window.setTimeout(() => setCopiedImage(false), 2000);
-      setTemporaryFeedback('Copied image — paste it in the group chat ✓');
+      setTemporaryFeedback(t.checkIn.feedbackCopied);
     } else {
-      setTemporaryFeedback('Long-press the image above to copy or share');
+      setTemporaryFeedback(t.checkIn.feedbackCopyUnsupported);
     }
   };
 
@@ -175,7 +179,7 @@ export function CheckInModal({
     if (!armedRef.current || !cardBlob) return;
     soundEngine.playCopyClick();
     downloadCardBlob(cardBlob, cardFilename);
-    setTemporaryFeedback('Saved PNG — drop it in the group chat ✓');
+    setTemporaryFeedback(t.checkIn.feedbackDownloaded);
   };
 
   const handleCopyText = async () => {
@@ -249,7 +253,9 @@ export function CheckInModal({
               className="font-ed-mono text-[11px] font-bold tracking-widest uppercase"
               style={{ color: 'var(--accent)' }}
             >
-              {smashMode ? 'SMASH COMPLETE' : 'WELLNESS CHECK'} // {report.sessionImpacts} IMPACTS
+              {smashMode
+                ? t.checkIn.eyebrowSmash(report.sessionImpacts)
+                : t.checkIn.eyebrowNormal(report.sessionImpacts)}
             </span>
           </div>
           <button
@@ -259,7 +265,7 @@ export function CheckInModal({
             onClick={() => {
               if (armedRef.current) onClose();
             }}
-            aria-label="Close wellness check-in"
+            aria-label={t.checkIn.closeAria}
             className={`w-7 h-7 rounded-lg border flex items-center justify-center text-sm transition ${
               armed ? 'cursor-pointer hover:opacity-80' : 'cursor-default opacity-50'
             }`}
@@ -299,14 +305,14 @@ export function CheckInModal({
               <img
                 id="friend-checkin-canvas"
                 src={cardPreviewUrl}
-                alt={`Shareable check-in card: ${report.cardHeadline}`}
+                alt={t.checkIn.imgAlt(report.cardHeadline)}
                 className="w-full h-full block object-contain select-auto"
                 style={{ WebkitTouchCallout: 'default' }}
               />
             )}
           </div>
           <p className="font-ed-mono text-[10px] m-0" style={{ color: 'var(--ink3)' }}>
-            Tip: long-press image on phone to Copy, Share, or Save
+            {t.checkIn.longPressTip}
           </p>
         </div>
 
@@ -320,7 +326,7 @@ export function CheckInModal({
             className="w-full font-ed-mono text-xs font-bold tracking-wider uppercase py-2.5 px-4 rounded-xl text-white cursor-pointer transition hover:brightness-110 disabled:opacity-50"
             style={{ backgroundColor: 'var(--accent)' }}
           >
-            SHARE CARD WITH A FRIEND →
+            {t.checkIn.shareFriendBtn}
           </button>
 
           <div className="grid grid-cols-3 gap-2">
@@ -336,7 +342,7 @@ export function CheckInModal({
                 color: copiedImage ? 'var(--good)' : 'var(--ink)',
               }}
             >
-              {copiedImage ? 'COPIED ✓' : 'COPY IMG'}
+              {copiedImage ? t.checkIn.copiedBtn : t.checkIn.copyImgBtn}
             </button>
             <button
               id="copy-friend-text-btn"
@@ -349,7 +355,7 @@ export function CheckInModal({
                 color: copied ? 'var(--good)' : 'var(--ink)',
               }}
             >
-              {copied ? 'COPIED ✓' : 'COPY TEXT'}
+              {copied ? t.checkIn.copiedBtn : t.checkIn.copyTextBtn}
             </button>
             <button
               id="download-friend-card-btn"
@@ -363,7 +369,7 @@ export function CheckInModal({
                 color: 'var(--ink)',
               }}
             >
-              SAVE PNG
+              {t.checkIn.savePngBtn}
             </button>
           </div>
 
@@ -396,7 +402,7 @@ export function CheckInModal({
               }`}
               style={{ color: 'var(--ink2)' }}
             >
-              Open Level 4 draft
+              {t.checkIn.openLevel4Btn}
             </button>
             {isDeskShattered && (
               <button
@@ -410,7 +416,7 @@ export function CheckInModal({
                 }`}
                 style={{ color: 'var(--stamp)' }}
               >
-                Get a new desk
+                {t.checkIn.getNewDeskBtn}
               </button>
             )}
           </div>
@@ -426,7 +432,7 @@ export function CheckInModal({
             }`}
             style={{ color: 'var(--ink3)' }}
           >
-            I&apos;m fine, close
+            {t.checkIn.imFineCloseBtn}
           </button>
         </div>
       </div>

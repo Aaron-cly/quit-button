@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import { CULPRITS, getCulpritLabel } from '../data/culprits';
+import { getCulpritLabel, getCulprits } from '../data/culprits';
+import { useI18n } from '../i18n/context';
 import { REASON_MODAL_HITS } from '../lib/officeIntervention';
 import type { CulpritId } from '../types/protocol';
 
@@ -22,6 +23,7 @@ export function ReasonModal({
   onSelectCulprit,
   onClose,
 }: ReasonModalProps) {
+  const { locale, t } = useI18n();
   const [armed, setArmed] = useState(false);
   const [guardDurationMs, setGuardDurationMs] = useState(MIN_ARM_DELAY_MS);
   const [guardBumpSeq, setGuardBumpSeq] = useState(0);
@@ -137,7 +139,8 @@ export function ReasonModal({
 
   if (!open) return null;
 
-  const activeLabel = getCulpritLabel(selectedCulprit);
+  const culprits = getCulprits(locale);
+  const activeLabel = getCulpritLabel(selectedCulprit, locale);
 
   const handlePickReason = (id: Exclude<CulpritId, 'general'>) => {
     if (!armedRef.current || closingRef.current) return;
@@ -234,7 +237,7 @@ export function ReasonModal({
               className="font-ed-mono text-[11px] font-bold tracking-widest uppercase truncate"
               style={{ color: 'var(--accent)' }}
             >
-              DESK SHATTERED // {REASON_MODAL_HITS} IMPACTS
+              {t.reasonModal.eyebrow(REASON_MODAL_HITS)}
             </span>
           </div>
           <button
@@ -242,7 +245,7 @@ export function ReasonModal({
             type="button"
             aria-disabled={!armed}
             onClick={handleDismiss}
-            aria-label="Close reason selector"
+            aria-label={t.reasonModal.closeAria}
             className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center text-base leading-none transition ${
               armed
                 ? 'cursor-pointer opacity-100 hover:opacity-80 active:scale-95'
@@ -264,11 +267,10 @@ export function ReasonModal({
           className="font-ed-display font-bold text-2xl sm:text-[26px] leading-tight tracking-tight mt-2.5 mb-1.5"
           style={{ color: 'var(--ink)' }}
         >
-          You shattered the desk.
+          {t.reasonModal.headline}
         </h2>
         <p className="text-sm leading-relaxed m-0" style={{ color: 'var(--ink2)' }}>
-          Alright, that wasn&apos;t nothing. Tap what pushed you over the edge, then keep
-          slamming.
+          {t.reasonModal.subcopy}
         </p>
 
         {/* Selection Readout */}
@@ -277,14 +279,14 @@ export function ReasonModal({
             className="uppercase tracking-wider font-semibold"
             style={{ color: 'var(--ink3)' }}
           >
-            Reason to quit
+            {t.reasonModal.readoutLabel}
           </span>
           <span
             id="reason-modal-readout"
             className="truncate text-right"
             style={{ color: activeLabel ? 'var(--stamp)' : 'var(--ink3)' }}
           >
-            {activeLabel ?? 'None selected'}
+            {activeLabel ?? t.culprits.noneSelected}
           </span>
         </div>
 
@@ -292,12 +294,12 @@ export function ReasonModal({
         <div
           id="reason-modal-grid"
           role="group"
-          aria-label="Select reason to quit"
+          aria-label={t.reasonModal.gridAria}
           className={`grid grid-cols-2 gap-2 transition-opacity duration-150 ${
             armed ? 'opacity-100' : 'opacity-65'
           }`}
         >
-          {CULPRITS.map((item) => {
+          {culprits.map((item) => {
             const active = selectedCulprit === item.id;
             return (
               <button
@@ -342,7 +344,7 @@ export function ReasonModal({
               color: 'var(--ink2)',
             }}
           >
-            {selectedCulprit ? 'Keep slamming' : 'Skip for now'}
+            {selectedCulprit ? t.reasonModal.keepSlamming : t.reasonModal.skipForNow}
           </button>
         </div>
       </div>

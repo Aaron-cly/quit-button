@@ -7,6 +7,8 @@ import { OverheadDeskStage } from './components/OverheadDeskStage';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
 import { getCulpritLabel } from './data/culprits';
+import { type Locale, getMessages, resolveInitialLocale } from './i18n';
+import { I18nProvider } from './i18n/context';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
 import { SHATTER_HITS } from './lib/deskPhysics';
 import type { EnvelopeOrigin } from './lib/envelopeSequence';
@@ -27,6 +29,7 @@ import {
   loadLocalState,
   recordLocalPress,
   saveLocalState,
+  syncUntouchedDefaultFields,
 } from './lib/storage';
 import type { CulpritId, SignalMilestone, SpiceLevel } from './types/protocol';
 
@@ -57,11 +60,29 @@ const INITIAL_REALTIME: RealtimeState = {
 };
 
 export function App() {
-  const [localState, setLocalState] = useState<LocalUserState>(() => {
-    const loaded = loadLocalState();
+  const [initialBoot] = useState<{ localState: LocalUserState; locale: Locale }>(() => {
+    const now = new Date();
+    const fallbackLocale = resolveInitialLocale();
+    const loaded = loadLocalState(now, fallbackLocale);
+    const resolvedLocale = resolveInitialLocale({ savedPreference: loaded.localePreference });
     soundEngine.setMuted(loaded.soundMuted);
-    return loaded;
+    return {
+      locale: resolvedLocale,
+      localState: {
+        ...loaded,
+        lastFields: syncUntouchedDefaultFields(loaded.lastFields, resolvedLocale, now),
+      },
+    };
   });
+
+  const [localState, setLocalState] = useState<LocalUserState>(initialBoot.localState);
+  const [locale, setLocale] = useState<Locale>(initialBoot.locale);
+  const t = useMemo(() => getMessages(locale), [locale]);
+  const localeRef = useRef<Locale>(initialBoot.locale);
+
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
 
   const [realtime, setRealtime] = useState<RealtimeState>(INITIAL_REALTIME);
   const [optimisticQuitDelta, setOptimisticQuitDelta] = useState(0);
@@ -180,8 +201,8 @@ export function App() {
   const displayedQuit24h = realtime.wantToQuit24h + optimisticQuitDelta;
 
   const repeatCallout = useMemo(
-    () => getRepeatCallout(localState, sessionImpacts),
-    [localState, sessionImpacts],
+    () => getRepeatCallout(localState, sessionImpacts, locale),
+    [localState, sessionImpacts, locale],
   );
 
   const checkInReport = useMemo(
@@ -190,11 +211,26 @@ export function App() {
         sessionImpacts,
         desksDestroyed,
         elapsedMs: checkInElapsedMs,
-        culpritLabel: getCulpritLabel(culprit),
+        culpritLabel: getCulpritLabel(culprit, locale),
         smashMode: checkInFromSmash,
+        locale,
       }),
-    [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit, checkInFromSmash],
+    [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit, checkInFromSmash, locale],
   );
+
+  const handleChangeLocale = useCallback((nextLocale: Locale) => {
+    soundEngine.playChipToggle(true);
+    localeRef.current = nextLocale;
+    setLocale(nextLocale);
+    setLocalState((prev) => ({
+      ...prev,
+      localePreference: nextLocale,
+      lastFields: syncUntouchedDefaultFields(prev.lastFields, nextLocale),
+    }));
+    setActivePings((prev) =>
+      prev.map((ping) => getOfficePingForImpact(ping.triggerHits, nextLocale) ?? ping),
+    );
+  }, []);
 
   const handleToggleSound = useCallback(() => {
     setLocalState((prev) => {
@@ -345,7 +381,9 @@ export function App() {
     }
 
     // Normal mode 20x milestone: Fake HR Quick Sync calendar ping
-    const triggeredPing = smashModeRef.current ? null : getOfficePingForImpact(nextSessionImpacts);
+    const triggeredPing = smashModeRef.current
+      ? null
+      : getOfficePingForImpact(nextSessionImpacts, localeRef.current);
     if (triggeredPing) {
       soundEngine.playOfficePing();
       setActivePings((prev) => {
@@ -541,14 +579,15 @@ export function App() {
   );
 
   return (
-    <div
-      id="app-stage"
-      className={`app-stage ${surface === 'dark' ? 'surface-dark' : 'surface-light'} min-h-screen w-full select-none flex flex-col`}
-      style={{
-        backgroundColor: 'var(--paper)',
-        color: 'var(--ink)',
-      }}
-    >
+    <I18nProvider locale={locale} onChangeLocale={handleChangeLocale}>
+      <div
+        id="app-stage"
+        className={`app-stage ${surface === 'dark' ? 'surface-dark' : 'surface-light'} min-h-screen w-full select-none flex flex-col`}
+        style={{
+          backgroundColor: 'var(--paper)',
+          color: 'var(--ink)',
+        }}
+      >
       <div className="w-full max-w-[960px] mx-auto flex-1 flex flex-col md:my-6 md:rounded-2xl md:border overflow-hidden"
            style={{
              backgroundColor: 'var(--paper)',
@@ -586,11 +625,11 @@ export function App() {
                       color: 'var(--ink)',
                     }}
                   >
-                    The{' '}
+                    {t.hero.titlePrefix}
                     <em className="not-italic" style={{ color: 'var(--accent)' }}>
-                      Quit
-                    </em>{' '}
-                    Button
+                      {t.hero.titleAccent}
+                    </em>
+                    {t.hero.titleSuffix}
                   </h1>
 
                   <OfficeWallClock />
@@ -600,9 +639,7 @@ export function App() {
                   className="text-sm sm:text-base leading-relaxed max-w-[33em] m-0"
                   style={{ color: 'var(--ink2)' }}
                 >
-                  Right now, thousands of people are sitting in a meeting that could have been an
-                  email. Lift the guard, press the button, and get a resignation draft ready before
-                  your next weekly 1-on-1.
+                  {t.hero.lede}
                 </p>
               </div>
 
@@ -653,7 +690,7 @@ export function App() {
           }}
         >
           <span>{SITE_URL}</span>
-          <span>Zero accounts · Zero PII · Pure catharsis</span>
+          <span>{t.hero.footerTagline}</span>
         </footer>
       </div>
 
@@ -721,7 +758,7 @@ export function App() {
             bossName={localState.lastFields.bossName}
             yourName={localState.lastFields.yourName}
             lastDay={localState.lastFields.lastDay}
-            culpritLabel={getCulpritLabel(culprit)}
+            culpritLabel={getCulpritLabel(culprit, locale)}
             onHandoffStart={handleEnvelopeHandoffStart}
             onComplete={handleEnvelopeComplete}
             onSkip={handleEnvelopeSkip}
@@ -743,7 +780,8 @@ export function App() {
           />
         </Suspense>
       )}
-    </div>
+      </div>
+    </I18nProvider>
   );
 }
 

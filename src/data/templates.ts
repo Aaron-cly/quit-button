@@ -1,3 +1,5 @@
+import { type Locale, getMessages } from '../i18n';
+import { ZH_TW_TEMPLATES } from '../i18n/templates/zh-TW';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
 
 export interface SpiceMeta {
@@ -7,12 +9,24 @@ export interface SpiceMeta {
   color: string;
 }
 
-export const SPICE_META: Record<SpiceLevel, SpiceMeta> = {
-  1: { level: 1, shortLabel: 'HR-Safe', name: 'HR-SAFE', color: '#38bdf8' },
-  2: { level: 2, shortLabel: 'Ice Cold', name: 'ICE COLD', color: '#67e8f9' },
-  3: { level: 3, shortLabel: 'Passive', name: 'PASSIVE-AGGRESSIVE', color: '#f59e0b' },
-  4: { level: 4, shortLabel: 'Unhinged', name: 'UNHINGED', color: '#ff3b30' },
+const SPICE_COLORS: Record<SpiceLevel, string> = {
+  1: '#38bdf8',
+  2: '#67e8f9',
+  3: '#f59e0b',
+  4: '#ff3b30',
 };
+
+export function getSpiceMeta(locale: Locale = 'en'): Record<SpiceLevel, SpiceMeta> {
+  const copy = getMessages(locale).spice;
+  return {
+    1: { level: 1, shortLabel: copy[1].shortLabel, name: copy[1].name, color: SPICE_COLORS[1] },
+    2: { level: 2, shortLabel: copy[2].shortLabel, name: copy[2].name, color: SPICE_COLORS[2] },
+    3: { level: 3, shortLabel: copy[3].shortLabel, name: copy[3].name, color: SPICE_COLORS[3] },
+    4: { level: 4, shortLabel: copy[4].shortLabel, name: copy[4].name, color: SPICE_COLORS[4] },
+  };
+}
+
+export const SPICE_META: Record<SpiceLevel, SpiceMeta> = getSpiceMeta('en');
 
 export interface LetterTemplate {
   spice: SpiceLevel;
@@ -575,13 +589,26 @@ Good luck "doing more with less" once there is nobody left to do the more. My la
   },
 ] as const;
 
-const TEMPLATE_MAP = new Map<string, LetterTemplate>(
+const EN_TEMPLATE_MAP = new Map<string, LetterTemplate>(
   TEMPLATES.map((t) => [`${t.culprit}:${t.spice}`, t]),
 );
 
-export function getTemplate(culprit: CulpritId | null, spice: SpiceLevel): LetterTemplate {
+const ZH_TW_TEMPLATE_MAP = new Map<string, LetterTemplate>(
+  ZH_TW_TEMPLATES.map((t) => [`${t.culprit}:${t.spice}`, t]),
+);
+
+export function getTemplates(locale: Locale = 'en'): readonly LetterTemplate[] {
+  return locale === 'zh-TW' ? ZH_TW_TEMPLATES : TEMPLATES;
+}
+
+export function getTemplate(
+  culprit: CulpritId | null,
+  spice: SpiceLevel,
+  locale: Locale = 'en',
+): LetterTemplate {
+  const map = locale === 'zh-TW' ? ZH_TW_TEMPLATE_MAP : EN_TEMPLATE_MAP;
   const key = `${culprit ?? 'general'}:${spice}`;
-  return TEMPLATE_MAP.get(key) ?? TEMPLATE_MAP.get(`general:${spice}`)!;
+  return map.get(key) ?? map.get(`general:${spice}`)!;
 }
 
 export interface RenderLetterInput {
@@ -591,6 +618,7 @@ export interface RenderLetterInput {
   yourName: string;
   lastDay: string;
   customReason?: string;
+  locale?: Locale;
 }
 
 export interface RenderedLetter {
@@ -602,19 +630,26 @@ export interface RenderedLetter {
   template: LetterTemplate;
 }
 
-function formatReasonClause(customReason: string | undefined, defaultReason: string): string {
+function formatReasonClause(
+  customReason: string | undefined,
+  defaultReason: string,
+  locale: Locale,
+): string {
   const trimmed = (customReason ?? '').trim();
   if (!trimmed) return defaultReason;
-  const endsWithPunctuation = /[.!?…]$/.test(trimmed);
-  return endsWithPunctuation ? trimmed : `${trimmed}.`;
+  const endsWithPunctuation = /[.!?…。！？]$/.test(trimmed);
+  if (endsWithPunctuation) return trimmed;
+  return locale === 'zh-TW' ? `${trimmed}。` : `${trimmed}.`;
 }
 
 export function renderLetter(input: RenderLetterInput): RenderedLetter {
-  const template = getTemplate(input.culprit, input.spice);
-  const bossName = input.bossName.trim() || 'Alex';
-  const yourName = input.yourName.trim() || 'Jordan';
-  const lastDay = input.lastDay.trim() || 'in two weeks';
-  const reasonClause = formatReasonClause(input.customReason, template.defaultReason);
+  const locale = input.locale ?? 'en';
+  const defaults = getMessages(locale).defaults;
+  const template = getTemplate(input.culprit, input.spice, locale);
+  const bossName = input.bossName.trim() || defaults.bossName;
+  const yourName = input.yourName.trim() || defaults.yourName;
+  const lastDay = input.lastDay.trim() || defaults.lastDayFallback;
+  const reasonClause = formatReasonClause(input.customReason, template.defaultReason, locale);
 
   const interpolate = (text: string) =>
     text

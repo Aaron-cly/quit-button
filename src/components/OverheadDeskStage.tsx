@@ -24,6 +24,7 @@ import {
   getSoilCrumbOffset,
 } from '../lib/deskPhysics';
 
+import { useI18n } from '../i18n/context';
 import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
 import { SMASH_CHECK_IN_MODAL_HITS } from '../lib/officeIntervention';
 import type { RepeatCalloutInfo } from '../lib/storage';
@@ -77,6 +78,7 @@ export function OverheadDeskStage({
   onPressQuit,
   onResetDesk,
 }: OverheadDeskStageProps) {
+  const { t } = useI18n();
   const stageRef = useRef<HTMLDivElement>(null);
   const shakeRef = useRef<HTMLDivElement>(null);
   const deskSvgRef = useRef<SVGSVGElement>(null);
@@ -123,19 +125,20 @@ export function OverheadDeskStage({
     Math.round((localImpacts / Math.max(1, smashTargetHits)) * 100),
   );
 
+  const localizedDamageStatus = desk.statusKey ? t.desk.damageStatus[desk.statusKey] : null;
   const armStatusText = smashActive
     ? coverOpen
       ? desk.isShattered
-        ? `DESK SHATTERED · SMASH TO ${smashTargetHits}`
-        : `SMASH MODE · GO TO ${smashTargetHits}`
-      : 'SMASH MODE · LIFT GUARD'
+        ? t.desk.statusSmashShattered(smashTargetHits)
+        : t.desk.statusSmashGo(smashTargetHits)
+      : t.desk.statusSmashLift
     : coverOpen
       ? buttonBroken
-        ? 'SWITCH EXPOSED · KEEP GOING'
-        : (desk.statusLabel ?? (fired ? 'ARMED · SIGNAL SENT' : 'ARMED · READY TO EJECT'))
+        ? t.desk.statusSwitchExposed
+        : (localizedDamageStatus ?? (fired ? t.desk.statusArmedSent : t.desk.statusArmedReady))
       : desk.isShattered
-        ? 'DESK SHATTERED · LIFT GUARD'
-        : 'SAFE · LIFT GUARD';
+        ? t.desk.statusDeskShatteredLift
+        : t.desk.statusSafeLift;
 
   const stageShakeVars: CSSProperties = {
     aspectRatio: '460 / 420',
@@ -1429,9 +1432,9 @@ export function OverheadDeskStage({
                   aria-label={
                     coverOpen
                       ? buttonBroken
-                        ? 'Slam the exposed quit switch plunger to keep going'
-                        : 'Slam the quit button to send an anonymous signal and draft a resignation letter'
-                      : 'Safety guard is closed — activate to lift guard'
+                        ? t.desk.buttonBrokenAria
+                        : t.desk.buttonArmedAria
+                      : t.desk.buttonClosedAria
                   }
                 >
                   {buttonBroken ? (
@@ -1775,7 +1778,7 @@ export function OverheadDeskStage({
                   className={`acrylic-cover-c absolute -inset-1.5 z-20 flex flex-col items-center justify-between p-2.5 sm:p-3 cursor-pointer ${
                     coverOpen ? 'is-open' : ''
                   }`}
-                  aria-label="Lift acrylic safety cover to arm the quit button"
+                  aria-label={t.desk.guardLiftAria}
                 >
                   {/* Progressive scuffs & hairline cracks on acrylic cover (starts > 10x) */}
                   {deskHits > 10 && (
@@ -1810,10 +1813,10 @@ export function OverheadDeskStage({
                     </svg>
                   )}
                   <span className="font-ed-mono text-xs tracking-[0.12em] uppercase px-1.5 py-0.5 rounded bg-black/50 text-white/90 border border-white/20">
-                    GUARD
+                    {t.desk.guardTop}
                   </span>
                   <span className="font-ed-mono text-xs font-bold tracking-[0.10em] uppercase px-2 py-0.5 rounded bg-black/65 text-white border border-white/25 shadow">
-                    ▲ LIFT
+                    {t.desk.guardLift}
                   </span>
                 </button>
               </div>
@@ -1887,7 +1890,7 @@ export function OverheadDeskStage({
                     borderColor: 'var(--rule)',
                   }}
                 >
-                  New desk
+                  {t.desk.newDeskBtn}
                 </button>
               )}
 
@@ -1903,7 +1906,7 @@ export function OverheadDeskStage({
                     borderColor: 'var(--rule)',
                   }}
                 >
-                  Re-latch
+                  {t.desk.reLatchBtn}
                 </button>
               )}
             </div>
