@@ -1,4 +1,4 @@
-import { type Locale, SUPPORTED_LOCALES, getMessages, isLocale } from '../i18n';
+import { type Locale, SUPPORTED_LOCALES, getMessages, isChineseLocale, isLocale } from '../i18n';
 
 const STORAGE_KEY = 'quit_button_v1';
 
@@ -28,7 +28,7 @@ export function getTodayIsoDate(now = new Date()): string {
 
 export function getDefaultLastDay(now = new Date(), locale: Locale = 'en'): string {
   const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-  if (locale === 'zh-TW') {
+  if (isChineseLocale(locale)) {
     return `${future.getFullYear()}年${future.getMonth() + 1}月${future.getDate()}日`;
   }
   return future.toLocaleDateString('en-US', {
@@ -42,7 +42,7 @@ export function formatShortDate(isoDate: string, locale: Locale = 'en'): string 
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
   const date = new Date(parts[0], parts[1] - 1, parts[2]);
-  if (locale === 'zh-TW') {
+  if (isChineseLocale(locale)) {
     return `${date.getMonth() + 1}月${date.getDate()}日`;
   }
   return date.toLocaleDateString('en-US', {
@@ -215,7 +215,7 @@ export function getSessionImpactMessage(
   else if (sessionImpacts >= 5) suffix = copy.tiers.at5;
 
   if (!suffix) return prefix;
-  return locale === 'zh-TW' ? `${prefix}${suffix}` : `${prefix} ${suffix}`;
+  return isChineseLocale(locale) ? `${prefix}${suffix}` : `${prefix} ${suffix}`;
 }
 
 /**

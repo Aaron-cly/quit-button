@@ -2,9 +2,13 @@ import { API_STATE_EDGE_CACHE_SECONDS, SITE_URL } from '../src/config';
 import {
   DOCUMENT_SEO_META,
   type Locale,
-  parseLocaleParam,
   resolveLocaleFromCountry,
 } from '../src/i18n/locale';
+import {
+  buildAssetFetchHeaders,
+  buildHtmlResponseMetadata,
+  resolveHtmlRouteDecision,
+} from './localeRouting';
 import { QuitHubDO } from './quitHub';
 
 export { QuitHubDO };
@@ -31,12 +35,22 @@ function rewriteDocumentForLocale(
   response: Response,
   defaultLocale: Locale,
   seoLocale: Locale,
+  isCanonicalLocaleRoute: boolean,
 ): Response {
   const seo = DOCUMENT_SEO_META[seoLocale];
+  const { canonicalUrl, cacheControl, vary, headTagsHtml } = buildHtmlResponseMetadata({
+    isCanonicalLocaleRoute,
+    defaultLocale,
+    seoLocale,
+  });
 
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', 'private, no-store');
-  headers.set('Vary', 'CF-IPCountry');
+  headers.set('Cache-Control', cacheControl);
+  if (vary) {
+    headers.set('Vary', vary);
+  } else {
+    headers.delete('Vary');
+  }
 
   const rewritten = new HTMLRewriter()
     .on('html', {
@@ -46,7 +60,7 @@ function rewriteDocumentForLocale(
     })
     .on('head', {
       element(el) {
-        el.append(`<meta name="x-default-locale" content="${defaultLocale}" />`, {
+        el.append(headTagsHtml, {
           html: true,
         });
       },
@@ -59,6 +73,11 @@ function rewriteDocumentForLocale(
     .on('meta[name="description"]', {
       element(el) {
         el.setAttribute('content', seo.description);
+      },
+    })
+    .on('meta[property="og:url"]', {
+      element(el) {
+        el.setAttribute('content', canonicalUrl);
       },
     })
     .on('meta[property="og:title"]', {
@@ -74,6 +93,11 @@ function rewriteDocumentForLocale(
     .on('meta[property="og:site_name"]', {
       element(el) {
         el.setAttribute('content', seo.ogSiteName);
+      },
+    })
+    .on('meta[name="twitter:url"]', {
+      element(el) {
+        el.setAttribute('content', canonicalUrl);
       },
     })
     .on('meta[name="twitter:title"]', {
@@ -190,25 +214,38 @@ export default {
       return stub.fetch(request);
     }
 
-    if (
-      (request.method === 'GET' || request.method === 'HEAD') &&
-      (url.pathname === '/' || url.pathname === '/index.html')
-    ) {
-      const assetUrl = new URL('/', url.origin);
-      const assetReq = new Request(assetUrl.toString(), {
-        method: request.method,
-        headers: request.headers,
-      });
-      const assetResp = await env.ASSETS.fetch(assetReq);
-      const contentType = assetResp.headers.get('Content-Type') ?? '';
-      if (!assetResp.ok || !contentType.toLowerCase().includes('text/html')) {
-        return assetResp;
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const route = resolveHtmlRouteDecision(url);
+      if (route.kind === 'redirect') {
+        return new Response(null, {
+          status: route.status,
+          headers: {
+            Location: route.location,
+            'Cache-Control': 'public, max-age=3600',
+          },
+        });
       }
 
-      const country = resolveRequestCountry(request, url);
-      const defaultLocale = resolveLocaleFromCountry(country);
-      const seoLocale = parseLocaleParam(url.searchParams.get('lang')) ?? defaultLocale;
-      return rewriteDocumentForLocale(assetResp, defaultLocale, seoLocale);
+      if (route.kind === 'locale' || route.kind === 'root') {
+        const assetUrl = new URL('/', url.origin);
+        const assetReq = new Request(assetUrl.toString(), {
+          method: request.method,
+          headers: buildAssetFetchHeaders(request.headers),
+        });
+        const assetResp = await env.ASSETS.fetch(assetReq);
+        const contentType = assetResp.headers.get('Content-Type') ?? '';
+        if (!assetResp.ok || !contentType.toLowerCase().includes('text/html')) {
+          return assetResp;
+        }
+
+        if (route.kind === 'locale') {
+          return rewriteDocumentForLocale(assetResp, route.locale, route.locale, true);
+        }
+
+        const country = resolveRequestCountry(request, url);
+        const defaultLocale = resolveLocaleFromCountry(country);
+        return rewriteDocumentForLocale(assetResp, defaultLocale, defaultLocale, false);
+      }
     }
 
     return env.ASSETS.fetch(request);

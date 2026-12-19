@@ -7,7 +7,14 @@ import { OverheadDeskStage } from './components/OverheadDeskStage';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
 import { getCulpritLabel } from './data/culprits';
-import { type Locale, getMessages, resolveInitialLocale } from './i18n';
+import {
+  type Locale,
+  buildLocaleUrl,
+  getMessages,
+  readUrlLocaleOverride,
+  readUrlPathLocaleOverride,
+  resolveInitialLocale,
+} from './i18n';
 import { I18nProvider } from './i18n/context';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
 import { SHATTER_HITS } from './lib/deskPhysics';
@@ -62,9 +69,13 @@ const INITIAL_REALTIME: RealtimeState = {
 export function App() {
   const [initialBoot] = useState<{ localState: LocalUserState; locale: Locale }>(() => {
     const now = new Date();
-    const fallbackLocale = resolveInitialLocale();
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : undefined;
+    const fallbackLocale = resolveInitialLocale({ pathname });
     const loaded = loadLocalState(now, fallbackLocale);
-    const resolvedLocale = resolveInitialLocale({ savedPreference: loaded.localePreference });
+    const resolvedLocale = resolveInitialLocale({
+      pathname,
+      savedPreference: loaded.localePreference,
+    });
     soundEngine.setMuted(loaded.soundMuted);
     return {
       locale: resolvedLocale,
@@ -218,8 +229,7 @@ export function App() {
     [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit, checkInFromSmash, locale],
   );
 
-  const handleChangeLocale = useCallback((nextLocale: Locale) => {
-    soundEngine.playChipToggle(true);
+  const applyLocaleState = useCallback((nextLocale: Locale) => {
     localeRef.current = nextLocale;
     setLocale(nextLocale);
     setLocalState((prev) => ({
@@ -231,6 +241,53 @@ export function App() {
       prev.map((ping) => getOfficePingForImpact(ping.triggerHits, nextLocale) ?? ping),
     );
   }, []);
+
+  // Normalize `/` or legacy `?lang=` (and non-canonical casing in Vite dev) without adding a Back entry
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const canonicalUrl = buildLocaleUrl(
+      initialBoot.locale,
+      window.location.search,
+      window.location.hash,
+    );
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (currentUrl !== canonicalUrl) {
+      window.history.replaceState(null, '', canonicalUrl);
+    }
+  }, [initialBoot.locale]);
+
+  // Keep UI locale synchronized on browser Back/Forward
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      const nextLocale =
+        readUrlPathLocaleOverride(window.location.pathname) ??
+        readUrlLocaleOverride(window.location.search) ??
+        initialBoot.locale;
+      applyLocaleState(nextLocale);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [applyLocaleState, initialBoot.locale]);
+
+  const handleChangeLocale = useCallback(
+    (nextLocale: Locale) => {
+      soundEngine.playChipToggle(true);
+      applyLocaleState(nextLocale);
+      if (typeof window !== 'undefined') {
+        const nextUrl = buildLocaleUrl(
+          nextLocale,
+          window.location.search,
+          window.location.hash,
+        );
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (currentUrl !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+      }
+    },
+    [applyLocaleState],
+  );
 
   const handleToggleSound = useCallback(() => {
     setLocalState((prev) => {

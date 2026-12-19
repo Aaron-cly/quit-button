@@ -17,11 +17,17 @@
 
 /* Scoped to .app-stage so Dark & Light tokens switch cleanly */
 .app-stage {
-  --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang TC", "Noto Serif TC", "Noto Sans TC", "Microsoft JhengHei", ui-serif, serif;
-  --f-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
-  --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace;
+  --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang TC", "PingFang HK", "Noto Serif TC", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", ui-serif, serif;
+  --f-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang HK", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang TC", "PingFang HK", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", monospace;
   font-family: var(--f-body);
   transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+
+:lang(zh-Hant-HK) .app-stage {
+  --f-display: Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang HK", "Noto Sans HK", "PingFang TC", "Noto Serif TC", "Microsoft JhengHei", ui-serif, serif;
+  --f-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans HK", "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang HK", "Noto Sans HK", "PingFang TC", "Microsoft JhengHei", monospace;
 }
 
 /* Surface 1: Dark (Overtime Office) — Default */

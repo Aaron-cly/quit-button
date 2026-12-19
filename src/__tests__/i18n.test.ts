@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getCulpritLabel, getCulprits } from '../data/culprits';
 import { getSpiceMeta, getTemplate, getTemplates, renderLetter } from '../data/templates';
 import {
+  buildLocaleUrl,
   detectClientFallbackLocale,
+  getCanonicalLocaleUrl,
+  getLocalePath,
   localizeLocation,
   parseLocaleParam,
+  parseLocalePathname,
+  readUrlPathLocaleOverride,
   resolveInitialLocale,
   resolveLocaleFromCountry,
 } from '../i18n';
@@ -35,15 +40,18 @@ const ALL_CULPRITS: readonly CulpritId[] = [
 const ALL_SPICES: readonly SpiceLevel[] = [1, 2, 3, 4];
 
 describe('i18n region & locale detection', () => {
-  it('defaults to zh-TW strictly for TW and CN, and en for all other regions', () => {
+  it('defaults to zh-HK for HK/MO, zh-TW for TW/CN, and en for all other regions', () => {
+    expect(resolveLocaleFromCountry('HK')).toBe('zh-HK');
+    expect(resolveLocaleFromCountry('MO')).toBe('zh-HK');
+    expect(resolveLocaleFromCountry('hk')).toBe('zh-HK');
+    expect(resolveLocaleFromCountry(' mo ')).toBe('zh-HK');
+
     expect(resolveLocaleFromCountry('TW')).toBe('zh-TW');
     expect(resolveLocaleFromCountry('CN')).toBe('zh-TW');
     expect(resolveLocaleFromCountry('tw')).toBe('zh-TW');
     expect(resolveLocaleFromCountry(' cn ')).toBe('zh-TW');
 
     expect(resolveLocaleFromCountry('US')).toBe('en');
-    expect(resolveLocaleFromCountry('HK')).toBe('en');
-    expect(resolveLocaleFromCountry('MO')).toBe('en');
     expect(resolveLocaleFromCountry('SG')).toBe('en');
     expect(resolveLocaleFromCountry('JP')).toBe('en');
     expect(resolveLocaleFromCountry('GB')).toBe('en');
@@ -55,6 +63,13 @@ describe('i18n region & locale detection', () => {
   it('parses ?lang= query params cleanly', () => {
     expect(parseLocaleParam('en')).toBe('en');
     expect(parseLocaleParam('EN-us')).toBe('en');
+    expect(parseLocaleParam('zh-HK')).toBe('zh-HK');
+    expect(parseLocaleParam('zh-hk')).toBe('zh-HK');
+    expect(parseLocaleParam('zh-Hant-HK')).toBe('zh-HK');
+    expect(parseLocaleParam('zh_MO')).toBe('zh-HK');
+    expect(parseLocaleParam('yue')).toBe('zh-HK');
+    expect(parseLocaleParam('yue-Hant-HK')).toBe('zh-HK');
+    expect(parseLocaleParam('cantonese')).toBe('zh-HK');
     expect(parseLocaleParam('zh-TW')).toBe('zh-TW');
     expect(parseLocaleParam('zh-tw')).toBe('zh-TW');
     expect(parseLocaleParam('zh_Hant')).toBe('zh-TW');
@@ -64,7 +79,19 @@ describe('i18n region & locale detection', () => {
     expect(parseLocaleParam(null)).toBeNull();
   });
 
-  it('detects TW/CN client fallback via timezone or region subtag only', () => {
+  it('detects HK/MO and TW/CN client fallbacks via timezone or language subtag', () => {
+    expect(detectClientFallbackLocale({ timeZone: 'Asia/Hong_Kong', languages: ['en-US'] })).toBe(
+      'zh-HK',
+    );
+    expect(detectClientFallbackLocale({ timeZone: 'Asia/Macau', languages: ['en-US'] })).toBe(
+      'zh-HK',
+    );
+    expect(detectClientFallbackLocale({ timeZone: 'America/New_York', languages: ['zh-HK'] })).toBe(
+      'zh-HK',
+    );
+    expect(detectClientFallbackLocale({ timeZone: 'America/New_York', languages: ['yue-HK'] })).toBe(
+      'zh-HK',
+    );
     expect(detectClientFallbackLocale({ timeZone: 'Asia/Taipei', languages: ['en-US'] })).toBe(
       'zh-TW',
     );
@@ -79,10 +106,7 @@ describe('i18n region & locale detection', () => {
       'zh-TW',
     );
 
-    // HK, SG, JP, US stay English
-    expect(detectClientFallbackLocale({ timeZone: 'Asia/Hong_Kong', languages: ['zh-HK'] })).toBe(
-      'en',
-    );
+    // SG, JP, US stay English
     expect(detectClientFallbackLocale({ timeZone: 'Asia/Singapore', languages: ['zh-SG'] })).toBe(
       'en',
     );
@@ -92,9 +116,115 @@ describe('i18n region & locale detection', () => {
     );
   });
 
-  it('follows strict precedence: URL query > saved preference > Worker meta > fallback', () => {
+  it('builds and parses canonical locale subpaths cleanly', () => {
+    expect(getLocalePath('en')).toBe('/en/');
+    expect(getLocalePath('zh-TW')).toBe('/zh-tw/');
+    expect(getLocalePath('zh-HK')).toBe('/zh-hk/');
+    expect(getCanonicalLocaleUrl('en')).toBe('https://iquit.click/en/');
+    expect(getCanonicalLocaleUrl('zh-TW')).toBe('https://iquit.click/zh-tw/');
+    expect(getCanonicalLocaleUrl('zh-HK')).toBe('https://iquit.click/zh-hk/');
+    expect(getCanonicalLocaleUrl('zh-TW', 'http://localhost:5173/')).toBe(
+      'http://localhost:5173/zh-tw/',
+    );
+
+    expect(parseLocalePathname('/en/')).toEqual({
+      locale: 'en',
+      canonicalPath: '/en/',
+      needsRedirect: false,
+    });
+    expect(parseLocalePathname('/zh-tw/')).toEqual({
+      locale: 'zh-TW',
+      canonicalPath: '/zh-tw/',
+      needsRedirect: false,
+    });
+    expect(parseLocalePathname('/zh-hk/')).toEqual({
+      locale: 'zh-HK',
+      canonicalPath: '/zh-hk/',
+      needsRedirect: false,
+    });
+    expect(parseLocalePathname('/zh-HK')).toEqual({
+      locale: 'zh-HK',
+      canonicalPath: '/zh-hk/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/zh-HK/')).toEqual({
+      locale: 'zh-HK',
+      canonicalPath: '/zh-hk/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/en')).toEqual({
+      locale: 'en',
+      canonicalPath: '/en/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/zh-tw')).toEqual({
+      locale: 'zh-TW',
+      canonicalPath: '/zh-tw/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/zh-TW')).toEqual({
+      locale: 'zh-TW',
+      canonicalPath: '/zh-tw/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/zh-TW/')).toEqual({
+      locale: 'zh-TW',
+      canonicalPath: '/zh-tw/',
+      needsRedirect: true,
+    });
+    expect(parseLocalePathname('/EN/')).toEqual({
+      locale: 'en',
+      canonicalPath: '/en/',
+      needsRedirect: true,
+    });
+
+    expect(parseLocalePathname('/')).toBeNull();
+    expect(parseLocalePathname('/about')).toBeNull();
+    expect(parseLocalePathname('/en/foo')).toBeNull();
+    expect(parseLocalePathname('/en//')).toBeNull();
+    expect(parseLocalePathname('/assets/index.js')).toBeNull();
+
+    expect(readUrlPathLocaleOverride('/zh-tw/')).toBe('zh-TW');
+    expect(readUrlPathLocaleOverride('/zh-TW')).toBe('zh-TW');
+    expect(readUrlPathLocaleOverride('/zh-hk/')).toBe('zh-HK');
+    expect(readUrlPathLocaleOverride('/zh-HK')).toBe('zh-HK');
+    expect(readUrlPathLocaleOverride('/en/')).toBe('en');
+    expect(readUrlPathLocaleOverride('/')).toBeNull();
+  });
+
+  it('builds locale URLs stripping lang while preserving other params and hash', () => {
+    expect(buildLocaleUrl('zh-TW', '', '')).toBe('/zh-tw/');
+    expect(buildLocaleUrl('en', '?lang=zh-TW', '')).toBe('/en/');
+    expect(buildLocaleUrl('zh-TW', '?country=TW&lang=en&ref=threads', '#draft')).toBe(
+      '/zh-tw/?country=TW&ref=threads#draft',
+    );
+    expect(buildLocaleUrl('en', 'country=US', 'top')).toBe('/en/?country=US#top');
+  });
+
+  it('follows strict precedence: URL subpath > ?lang= > saved preference > Worker meta > fallback', () => {
     expect(
       resolveInitialLocale({
+        pathname: '/zh-tw/',
+        urlSearch: '?lang=en',
+        savedPreference: 'en',
+        injectedDefault: 'en',
+        fallbackLocale: 'en',
+      }),
+    ).toBe('zh-TW');
+
+    expect(
+      resolveInitialLocale({
+        pathname: '/en',
+        urlSearch: '?lang=zh-TW',
+        savedPreference: 'zh-TW',
+        injectedDefault: 'zh-TW',
+        fallbackLocale: 'zh-TW',
+      }),
+    ).toBe('en');
+
+    expect(
+      resolveInitialLocale({
+        pathname: '/',
         urlSearch: '?lang=en',
         savedPreference: 'zh-TW',
         injectedDefault: 'zh-TW',
@@ -104,6 +234,7 @@ describe('i18n region & locale detection', () => {
 
     expect(
       resolveInitialLocale({
+        pathname: '/',
         urlSearch: '?lang=zh-TW',
         savedPreference: 'en',
         injectedDefault: 'en',
@@ -113,6 +244,7 @@ describe('i18n region & locale detection', () => {
 
     expect(
       resolveInitialLocale({
+        pathname: '/',
         urlSearch: '',
         savedPreference: 'zh-TW',
         injectedDefault: 'en',
@@ -122,6 +254,7 @@ describe('i18n region & locale detection', () => {
 
     expect(
       resolveInitialLocale({
+        pathname: '/',
         urlSearch: '',
         savedPreference: undefined,
         injectedDefault: 'zh-TW',
@@ -131,12 +264,90 @@ describe('i18n region & locale detection', () => {
 
     expect(
       resolveInitialLocale({
+        pathname: '/',
         urlSearch: '',
         savedPreference: undefined,
         injectedDefault: null,
         fallbackLocale: 'zh-TW',
       }),
     ).toBe('zh-TW');
+
+    expect(
+      resolveInitialLocale({
+        pathname: '/',
+        urlSearch: '?lang=zh-HK',
+        savedPreference: 'en',
+        injectedDefault: 'zh-TW',
+        fallbackLocale: 'en',
+      }),
+    ).toBe('zh-HK');
+
+    expect(
+      resolveInitialLocale({
+        pathname: '/zh-hk/',
+        urlSearch: '?lang=en',
+        savedPreference: 'en',
+        injectedDefault: 'zh-TW',
+        fallbackLocale: 'en',
+      }),
+    ).toBe('zh-HK');
+  });
+});
+
+describe('zh-HK resignation template matrix (36 unique Cantonese templates)', () => {
+  it('contains all 36 unique (culprit, spice) combinations with valid 4-paragraph structure', () => {
+    const templates = getTemplates('zh-HK');
+    expect(templates).toHaveLength(36);
+
+    const keys = new Set(templates.map((t) => `${t.culprit}:${t.spice}`));
+    expect(keys.size).toBe(36);
+
+    for (const culprit of ALL_CULPRITS) {
+      for (const spice of ALL_SPICES) {
+        const tmpl = getTemplate(culprit, spice, 'zh-HK');
+        expect(tmpl.culprit).toBe(culprit);
+        expect(tmpl.spice).toBe(spice);
+
+        const paragraphs = tmpl.body.split('\n\n');
+        expect(paragraphs).toHaveLength(4);
+        expect(paragraphs[1]).not.toContain('{lastDay}');
+        expect(paragraphs[2]).toContain('{lastDay}');
+
+        const rendered = renderLetter({
+          culprit,
+          spice,
+          bossName: '陳經理',
+          yourName: '陳大文',
+          lastDay: '2026年12月31日',
+          locale: 'zh-HK',
+        });
+
+        expect(rendered.subject).not.toMatch(/\{[a-zA-Z]+\}/);
+        expect(rendered.body).not.toMatch(/\{[a-zA-Z]+\}/);
+        expect(rendered.body).toContain('陳經理');
+        expect(rendered.body).toContain('陳大文');
+        expect(rendered.body).toContain('2026年12月31日');
+        expect(rendered.body.length).toBeGreaterThanOrEqual(55);
+        expect(rendered.body.length).toBeLessThanOrEqual(240);
+      }
+    }
+  });
+
+  it('uses zh-HK fallback defaults and Chinese sentence punctuation for customReason', () => {
+    const rendered = renderLetter({
+      culprit: 'general',
+      spice: 2,
+      bossName: '  ',
+      yourName: '',
+      lastDay: '',
+      customReason: '我要去歎凍檸茶',
+      locale: 'zh-HK',
+    });
+
+    expect(rendered.bossName).toBe('老細');
+    expect(rendered.yourName).toBe('陳大文');
+    expect(rendered.lastDay).toBe('兩個禮拜後');
+    expect(rendered.body).toContain('我要去歎凍檸茶。');
   });
 });
 
@@ -279,6 +490,7 @@ describe('localized domain helpers', () => {
     expect(report.headline).toBe('兄弟，你真的該找人聊聊了。');
     expect(report.culpritLabel).toBe('說不出口的職業倦怠');
     expect(report.shareText).toContain('60 下');
+    expect(report.shareText).toContain('https://iquit.click/zh-tw/');
 
     expect(localizeLocation('an open-plan office', 'zh-TW')).toBe('某間開放式辦公室');
     expect(localizeLocation('Taiwan', 'zh-TW')).toBe('台灣');
@@ -286,6 +498,57 @@ describe('localized domain helpers', () => {
     expect(localizeLocation('Taipei', 'zh-TW')).toBe('台北');
     expect(localizeLocation('Reykjavik', 'zh-TW')).toBe('Reykjavik');
     expect(localizeLocation('Taipei', 'en')).toBe('Taipei');
+  });
+
+  it('localizes zh-HK culprits, storage defaults, check-in report, and HK locations', () => {
+    const fixedDate = new Date(2026, 4, 1); // May 1, 2026
+    expect(getCulprits('zh-HK')).toHaveLength(8);
+    expect(getCulpritLabel('pointless-meeting', 'zh-HK')).toBe('開埋啲廢會');
+    expect(getSpiceMeta('zh-HK')[4].name).toBe('爆煲劈炮版');
+    expect(formatQuotedCulprit('開埋啲廢會', 'zh-HK')).toBe('「開埋啲廢會」');
+
+    expect(getDefaultLastDay(fixedDate, 'zh-HK')).toBe('2026年5月15日');
+    expect(formatShortDate('2026-05-01', 'zh-HK')).toBe('5月1日');
+
+    const hkState = createDefaultLocalState(fixedDate, 'zh-HK');
+    expect(hkState.lastFields.bossName).toBe('老細');
+    expect(hkState.lastFields.yourName).toBe('陳大文');
+
+    const swappedFromTw = syncUntouchedDefaultFields(
+      createDefaultLocalState(fixedDate, 'zh-TW').lastFields,
+      'zh-HK',
+      fixedDate,
+    );
+    expect(swappedFromTw).toEqual({
+      bossName: '老細',
+      yourName: '陳大文',
+      lastDay: '2026年5月15日',
+    });
+
+    const callout = getRepeatCallout(hkState, 10, 'zh-HK');
+    expect(callout?.message).toContain('今轉已經撳咗 10 下。');
+
+    const ping = getOfficePingForImpact(20, 'zh-HK');
+    expect(ping?.sender).toBe('Karen · HR');
+    expect(ping?.message).toContain('入房');
+
+    const report = buildCheckInReport({
+      sessionImpacts: 60,
+      desksDestroyed: 2,
+      elapsedMs: 12_000,
+      culpritLabel: null,
+      locale: 'zh-HK',
+    });
+    expect(report.headline).toBe('老友，你真係要搵人傾下偈喇。');
+    expect(report.culpritLabel).toBe('講唔出口嘅打工仔內傷');
+    expect(report.shareText).toContain('60 下');
+    expect(report.shareText).toContain('https://iquit.click/zh-hk/');
+
+    expect(localizeLocation('an open-plan office', 'zh-HK')).toBe('某個開放式寫字樓');
+    expect(localizeLocation('San Francisco', 'zh-HK')).toBe('三藩市');
+    expect(localizeLocation('Sydney', 'zh-HK')).toBe('悉尼');
+    expect(localizeLocation('Italy', 'zh-HK')).toBe('意大利');
+    expect(localizeLocation('Hong Kong', 'zh-HK')).toBe('香港');
   });
 
   it('wraps CJK and mixed CJK/Latin text cleanly without leading punctuation', () => {

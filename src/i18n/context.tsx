@@ -1,5 +1,10 @@
 import { type ReactNode, createContext, useContext, useEffect, useMemo } from 'react';
-import { getLocaleMeta, getMessages, getNextLocale } from './index';
+import {
+  getCanonicalLocaleUrl,
+  getLocaleMeta,
+  getMessages,
+  getNextLocale,
+} from './index';
 import type { Locale, Messages } from './types';
 
 export interface I18nContextValue {
@@ -28,8 +33,19 @@ export function I18nProvider({ locale, onChangeLocale, children }: I18nProviderP
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const meta = getLocaleMeta(locale);
+    const canonicalUrl = getCanonicalLocaleUrl(locale);
     document.documentElement.lang = meta.htmlLang;
     document.title = t.seo.title;
+
+    const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalLink) {
+      canonicalLink.setAttribute('href', canonicalUrl);
+    }
+
+    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrl) {
+      ogUrl.setAttribute('content', canonicalUrl);
+    }
   }, [locale, t.seo.title]);
 
   const value = useMemo<I18nContextValue>(

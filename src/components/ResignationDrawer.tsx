@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SITE_URL } from '../config';
 import { getCulpritLabel, getCulprits } from '../data/culprits';
 import { getSpiceMeta, renderLetter } from '../data/templates';
+import { getCanonicalLocaleUrl } from '../i18n';
 import { useI18n } from '../i18n/context';
 import { soundEngine } from '../lib/sound';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
@@ -186,7 +186,7 @@ export function ResignationDrawer({
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
       title: t.shareCardModal.shareTitle,
-      text: t.shareCardModal.shareText(SITE_URL),
+      text: t.shareCardModal.shareText(getCanonicalLocaleUrl(locale)),
     });
     if (outcome === 'shared') {
       showCardFeedback(t.shareCardModal.feedbackShared);

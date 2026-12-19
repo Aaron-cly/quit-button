@@ -58,7 +58,7 @@ describe('officeIntervention', () => {
     expect(report.shareText).toContain('100 times');
     expect(report.shareText).toContain('1 desk shattered');
     expect(report.shareText).toContain('Pointless meeting');
-    expect(report.shareText).toContain('iquit.click');
+    expect(report.shareText).toContain('https://iquit.click/en/');
   });
 
   it('builds a 60x check-in report with live stats, culprit fallback, and friend share text', () => {
@@ -94,6 +94,6 @@ describe('officeIntervention', () => {
     expect(report.cardFooterNote).toContain('3 desks gone');
     expect(report.shareText).toContain('3 desks shattered');
     expect(report.shareText).toContain('Pointless meeting');
-    expect(report.shareText).toContain('iquit.click');
+    expect(report.shareText).toContain('https://iquit.click/en/');
   });
 });

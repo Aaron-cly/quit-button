@@ -2,10 +2,13 @@ import {
   type Locale,
   isLocale,
   parseLocaleParam,
+  parseLocalePathname,
   resolveLocaleFromCountry,
 } from './locale';
 
-export { isLocale, parseLocaleParam, resolveLocaleFromCountry };
+export { isLocale, parseLocaleParam, parseLocalePathname, resolveLocaleFromCountry };
+
+const ZH_HK_TIMEZONES = new Set(['Asia/Hong_Kong', 'Asia/Macau']);
 
 const ZH_TW_TIMEZONES = new Set([
   'Asia/Taipei',
@@ -14,6 +17,20 @@ const ZH_TW_TIMEZONES = new Set([
   'Asia/Harbin',
   'Asia/Urumqi',
 ]);
+
+/**
+ * Reads explicit locale subpath (`/en/`, `/zh-tw/`, `/zh-hk/`, etc.) from a pathname
+ * (defaults to `window.location.pathname`).
+ */
+export function readUrlPathLocaleOverride(pathname?: string): Locale | null {
+  const rawPathname =
+    pathname !== undefined
+      ? pathname
+      : typeof window !== 'undefined'
+        ? window.location.pathname
+        : '';
+  return parseLocalePathname(rawPathname)?.locale ?? null;
+}
 
 /**
  * Reads explicit `?lang=` query parameter from a search string (defaults to window.location.search).
@@ -35,7 +52,7 @@ export function readUrlLocaleOverride(search?: string): Locale | null {
 }
 
 /**
- * Reads the Cloudflare Worker-injected `<meta name="x-default-locale" content="en|zh-TW">` tag.
+ * Reads the Cloudflare Worker-injected `<meta name="x-default-locale" content="en|zh-TW|zh-HK">` tag.
  * Returns null in standalone Vite dev where the Worker doesn't rewrite index.html.
  */
 export function readInjectedDefaultLocale(): Locale | null {
@@ -47,7 +64,8 @@ export function readInjectedDefaultLocale(): Locale | null {
 
 /**
  * Local-dev fallback when no Worker-injected meta tag exists.
- * Mirrors the TW/CN-only policy by checking TW/CN IANA timezones or `-TW` / `-CN` browser region subtags.
+ * Mirrors the HK/MO -> zh-HK and TW/CN -> zh-TW policy by checking IANA timezones
+ * or explicit browser region/language subtags.
  */
 export function detectClientFallbackLocale(options?: {
   timeZone?: string | null;
@@ -61,8 +79,13 @@ export function detectClientFallbackLocale(options?: {
       timeZone = null;
     }
   }
-  if (typeof timeZone === 'string' && ZH_TW_TIMEZONES.has(timeZone)) {
-    return 'zh-TW';
+  if (typeof timeZone === 'string') {
+    if (ZH_HK_TIMEZONES.has(timeZone)) {
+      return 'zh-HK';
+    }
+    if (ZH_TW_TIMEZONES.has(timeZone)) {
+      return 'zh-TW';
+    }
   }
 
   let languages = options?.languages;
@@ -78,7 +101,9 @@ export function detectClientFallbackLocale(options?: {
   if (languages) {
     for (const lang of languages) {
       const normalized = lang.trim().toLowerCase().replace(/_/g, '-');
-      // Only match explicit TW or CN region tags (never HK, MO, SG, etc.)
+      if (/(?:^|-)(hk|mo)$/.test(normalized) || /^yue(?:$|-)/.test(normalized)) {
+        return 'zh-HK';
+      }
       if (/(?:^|-)(tw|cn)$/.test(normalized)) {
         return 'zh-TW';
       }
@@ -89,6 +114,7 @@ export function detectClientFallbackLocale(options?: {
 }
 
 export interface ResolveInitialLocaleOptions {
+  pathname?: string;
   savedPreference?: Locale;
   urlSearch?: string;
   injectedDefault?: Locale | null;
@@ -97,12 +123,16 @@ export interface ResolveInitialLocaleOptions {
 
 /**
  * Locale detection precedence:
- * 1. URL query override (`?lang=en` or `?lang=zh-TW`)
- * 2. Saved explicit user preference in localStorage
- * 3. Cloudflare Worker edge-injected `<meta name="x-default-locale">`
- * 4. Local-dev client fallback (timezone / region subtag)
+ * 1. URL subpath (`/en/`, `/zh-tw/`, or `/zh-hk/`)
+ * 2. Legacy URL query override (`?lang=en`, `?lang=zh-TW`, or `?lang=zh-HK`)
+ * 3. Saved explicit user preference in localStorage
+ * 4. Cloudflare Worker edge-injected `<meta name="x-default-locale">`
+ * 5. Local-dev client fallback (timezone / region subtag)
  */
 export function resolveInitialLocale(options: ResolveInitialLocaleOptions = {}): Locale {
+  const fromPath = readUrlPathLocaleOverride(options.pathname);
+  if (fromPath) return fromPath;
+
   const fromUrl = readUrlLocaleOverride(options.urlSearch);
   if (fromUrl) return fromUrl;
 

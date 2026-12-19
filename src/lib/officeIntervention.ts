@@ -1,5 +1,4 @@
-import { SITE_URL } from '../config';
-import { type Locale, getMessages } from '../i18n';
+import { type Locale, getCanonicalLocaleUrl, getMessages } from '../i18n';
 import { SHATTER_HITS } from './deskPhysics';
 
 export const REASON_MODAL_HITS = SHATTER_HITS;
@@ -104,7 +103,12 @@ export function buildCheckInReport(input: CheckInReportInput): CheckInReport {
   const cardFooterNote =
     desksDestroyed >= 2 ? copy.cardFooterMultiDesk(desksDestroyed) : copy.cardFooterDefault;
 
-  const shareText = copy.shareText(sessionImpacts, deskPhrase, culpritLabel, SITE_URL);
+  const shareText = copy.shareText(
+    sessionImpacts,
+    deskPhrase,
+    culpritLabel,
+    getCanonicalLocaleUrl(locale),
+  );
 
   return {
     sessionImpacts,

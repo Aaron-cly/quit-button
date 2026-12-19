@@ -36,8 +36,8 @@ export const EN_MESSAGES: Messages = {
     sfxOffLabel: 'SFX OFF',
     muteSfxAria: 'Mute sound effects',
     unmuteSfxAria: 'Unmute sound effects',
-    langToggleAria: 'Switch language to Traditional Chinese (繁體中文)',
-    langToggleTitle: 'Switch to 繁體中文',
+    langToggleAria: 'Select language',
+    langToggleTitle: 'Switch language',
   },
 
   desk: {
@@ -220,17 +220,17 @@ export const EN_MESSAGES: Messages = {
     subjectLabel: 'Subject:',
     triggerPill: (culprit) => `TRIGGER: ${culprit.toUpperCase()}`,
     footerCount: (formattedCount) => `1 OF ${formattedCount} WHO WANTED TO QUIT TODAY`,
-    sosHeader: 'SOS // FRIEND CHECK-IN',
+    sosHeader: 'SOS // TALK ME OUT OF IT',
     slamsPill: (count) => `${count} SLAMS`,
-    wellnessStamp: 'WELLNESS CHECK',
+    wellnessStamp: 'QUITTING IMMINENT',
     caseStamp: 'CASE #QB-447 · 4:48 PM',
     statSlams: 'BUTTON SLAMS',
     statDesks: 'DESKS SHATTERED',
     statVelocity: 'RAGE VELOCITY',
     statVelocityValue: (slamsPerSec) => `${slamsPerSec} / sec`,
     statTrigger: 'CITED TRIGGER',
-    sosFooter: 'SEND HELP · FORWARD TO A FRIEND',
-    friendShareTitle: 'Bro, check on me — The Quit Button',
+    sosFooter: 'CONVINCE ME TO STAY · SEND TO A FRIEND',
+    friendShareTitle: "Tell me why I shouldn't quit — The Quit Button",
   },
 
   checkIn: {
@@ -243,15 +243,15 @@ export const EN_MESSAGES: Messages = {
     subcopyDefault:
       'Sixty slams on a browser button is past catharsis. Send this card to a friend so they know to check on you.',
     cardHeadline: (impacts) =>
-      `I just slammed The Quit Button ${impacts} times. Please check on me.`,
+      `I just slammed The Quit Button ${impacts} times. Please tell me why I shouldn't quit.`,
     cardFooterMultiDesk: (desks) =>
-      `${desks} desks gone. Coffee everywhere. Send help (or a job posting).`,
-    cardFooterDefault: 'Coffee spilled. Keycaps gone. Send coffee (or a job posting).',
+      `${desks} desks gone. Coffee everywhere. Valid reasons only (salary counts).`,
+    cardFooterDefault: 'Coffee spilled. Keycaps gone. Valid reasons only (salary counts).',
     deskPhraseZero: 'desk somehow intact',
     deskPhraseOne: '1 desk shattered',
     deskPhraseMany: (desks) => `${desks} desks shattered`,
     shareText: (impacts, deskPhrase, culpritLabel, siteUrl) =>
-      `I just slammed The Quit Button ${impacts} times (${deskPhrase} · trigger: ${culpritLabel}). Please check on me. ${siteUrl}`,
+      `I just slammed The Quit Button ${impacts} times (${deskPhrase} · trigger: ${culpritLabel}). Please tell me why I shouldn't quit. ${siteUrl}`,
     eyebrowSmash: (impacts) => `SMASH COMPLETE // ${impacts} IMPACTS`,
     eyebrowNormal: (impacts) => `WELLNESS CHECK // ${impacts} IMPACTS`,
     closeAria: 'Close wellness check-in',

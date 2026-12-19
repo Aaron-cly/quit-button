@@ -82,9 +82,25 @@ const ZH_TW_LOCATIONS: Record<string, string> = {
   macau: '澳門',
 };
 
+const ZH_HK_LOCATIONS: Record<string, string> = {
+  ...ZH_TW_LOCATIONS,
+  // Server FALLBACK_LOCATIONS in Hong Kong Cantonese office slang
+  'an open-plan office': '某個開放式寫字樓',
+  'a slack huddle': '某個 Slack 突襲 call',
+  'a quiet cubicle': '某個靜靜哋嘅位',
+  'somewhere nearby': '附近某張寫字枱',
+
+  // Hong Kong geographic spellings
+  italy: '意大利',
+  'new zealand': '新西蘭',
+  'san francisco': '三藩市',
+  sydney: '悉尼',
+};
+
 export function localizeLocation(location: string, locale: Locale = 'en'): string {
   if (locale === 'en') return location;
   const trimmed = location.trim();
   if (!trimmed) return location;
-  return ZH_TW_LOCATIONS[trimmed.toLowerCase()] ?? trimmed;
+  const map = locale === 'zh-HK' ? ZH_HK_LOCATIONS : ZH_TW_LOCATIONS;
+  return map[trimmed.toLowerCase()] ?? trimmed;
 }

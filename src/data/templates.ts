@@ -1,4 +1,5 @@
-import { type Locale, getMessages } from '../i18n';
+import { type Locale, getMessages, isChineseLocale } from '../i18n';
+import { ZH_HK_TEMPLATES } from '../i18n/templates/zh-HK';
 import { ZH_TW_TEMPLATES } from '../i18n/templates/zh-TW';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
 
@@ -597,8 +598,24 @@ const ZH_TW_TEMPLATE_MAP = new Map<string, LetterTemplate>(
   ZH_TW_TEMPLATES.map((t) => [`${t.culprit}:${t.spice}`, t]),
 );
 
+const ZH_HK_TEMPLATE_MAP = new Map<string, LetterTemplate>(
+  ZH_HK_TEMPLATES.map((t) => [`${t.culprit}:${t.spice}`, t]),
+);
+
+const TEMPLATES_BY_LOCALE: Record<Locale, readonly LetterTemplate[]> = {
+  en: TEMPLATES,
+  'zh-TW': ZH_TW_TEMPLATES,
+  'zh-HK': ZH_HK_TEMPLATES,
+};
+
+const TEMPLATE_MAPS_BY_LOCALE: Record<Locale, Map<string, LetterTemplate>> = {
+  en: EN_TEMPLATE_MAP,
+  'zh-TW': ZH_TW_TEMPLATE_MAP,
+  'zh-HK': ZH_HK_TEMPLATE_MAP,
+};
+
 export function getTemplates(locale: Locale = 'en'): readonly LetterTemplate[] {
-  return locale === 'zh-TW' ? ZH_TW_TEMPLATES : TEMPLATES;
+  return TEMPLATES_BY_LOCALE[locale] ?? TEMPLATES;
 }
 
 export function getTemplate(
@@ -606,7 +623,7 @@ export function getTemplate(
   spice: SpiceLevel,
   locale: Locale = 'en',
 ): LetterTemplate {
-  const map = locale === 'zh-TW' ? ZH_TW_TEMPLATE_MAP : EN_TEMPLATE_MAP;
+  const map = TEMPLATE_MAPS_BY_LOCALE[locale] ?? EN_TEMPLATE_MAP;
   const key = `${culprit ?? 'general'}:${spice}`;
   return map.get(key) ?? map.get(`general:${spice}`)!;
 }
@@ -639,7 +656,7 @@ function formatReasonClause(
   if (!trimmed) return defaultReason;
   const endsWithPunctuation = /[.!?…。！？]$/.test(trimmed);
   if (endsWithPunctuation) return trimmed;
-  return locale === 'zh-TW' ? `${trimmed}。` : `${trimmed}.`;
+  return isChineseLocale(locale) ? `${trimmed}。` : `${trimmed}.`;
 }
 
 export function renderLetter(input: RenderLetterInput): RenderedLetter {

@@ -1,4 +1,5 @@
-import { getLocaleMeta } from '../i18n';
+import { useEffect, useRef, useState } from 'react';
+import { LOCALE_META, SUPPORTED_LOCALES, getLocaleMeta, getLocalePath } from '../i18n';
 import { useI18n } from '../i18n/context';
 import type { SurfaceMode } from '../lib/storage';
 
@@ -19,12 +20,34 @@ export function TopUtilityBar({
   smashMode,
   onToggleSmashMode,
 }: TopUtilityBarProps) {
-  const { locale, toggleLocale, t } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const localeMeta = getLocaleMeta(locale);
   const isDark = surface === 'dark';
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [langMenuOpen]);
 
   return (
-    <header className="relative z-20 flex justify-end px-3 sm:px-5 pt-3 sm:pt-3.5">
+    <header className="relative z-30 flex justify-end px-3 sm:px-5 pt-3 sm:pt-3.5">
       <div
         className="inline-flex items-center max-w-full rounded-full border p-0.5 backdrop-blur-sm"
         style={{
@@ -166,32 +189,120 @@ export function TopUtilityBar({
           aria-hidden="true"
         />
 
-        <button
-          id="locale-toggle"
-          type="button"
-          onClick={toggleLocale}
-          className="inline-flex items-center gap-1 sm:gap-1.5 font-ed-mono text-[11px] tracking-wide px-2 sm:px-2.5 py-1.5 rounded-full cursor-pointer whitespace-nowrap transition hover:opacity-85 active:scale-95"
-          style={{
-            color: 'var(--ink2)',
-          }}
-          aria-label={t.utilityBar.langToggleAria}
-          title={t.utilityBar.langToggleTitle}
-        >
-          <svg
-            viewBox="0 0 16 16"
-            className="w-3.5 h-3.5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div ref={langMenuRef} className="relative">
+          <button
+            id="locale-toggle"
+            type="button"
+            onClick={() => setLangMenuOpen((open) => !open)}
+            className="inline-flex items-center gap-1 sm:gap-1.5 font-ed-mono text-[11px] tracking-wide px-2 sm:px-2.5 py-1.5 rounded-full cursor-pointer whitespace-nowrap transition hover:opacity-85 active:scale-95"
+            style={{
+              color: langMenuOpen ? 'var(--ink)' : 'var(--ink2)',
+              backgroundColor: langMenuOpen ? 'var(--card2)' : 'transparent',
+            }}
+            aria-haspopup="menu"
+            aria-expanded={langMenuOpen}
+            aria-controls="locale-menu"
+            aria-label={t.utilityBar.langToggleAria}
+            title={t.utilityBar.langToggleTitle}
           >
-            <circle cx="8" cy="8" r="6" />
-            <path d="M2.3 8h11.4M8 2a9.2 9.2 0 0 1 0 12M8 2a9.2 9.2 0 0 0 0 12" />
-          </svg>
-          <span>{localeMeta.shortLabel}</span>
-        </button>
+            <svg
+              viewBox="0 0 16 16"
+              className="w-3.5 h-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="8" r="6" />
+              <path d="M2.3 8h11.4M8 2a9.2 9.2 0 0 1 0 12M8 2a9.2 9.2 0 0 0 0 12" />
+            </svg>
+            <span>{localeMeta.shortLabel}</span>
+            <svg
+              viewBox="0 0 12 12"
+              className={`w-2.5 h-2.5 shrink-0 opacity-75 transition-transform ${
+                langMenuOpen ? 'rotate-180' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+          </button>
+
+          {langMenuOpen && (
+            <div
+              id="locale-menu"
+              role="menu"
+              aria-label={t.utilityBar.langToggleAria}
+              className="absolute right-0 top-full mt-2 min-w-[176px] rounded-2xl border p-1.5 backdrop-blur-md"
+              style={{
+                backgroundColor: 'var(--card)',
+                borderColor: 'var(--rule)',
+                boxShadow: 'var(--shadow)',
+              }}
+            >
+              {SUPPORTED_LOCALES.map((code) => {
+                const meta = LOCALE_META[code];
+                const isActive = code === locale;
+                return (
+                  <a
+                    key={code}
+                    href={getLocalePath(code)}
+                    hrefLang={meta.htmlLang}
+                    role="menuitemradio"
+                    aria-checked={isActive}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                        return;
+                      }
+                      e.preventDefault();
+                      setLangMenuOpen(false);
+                      if (code !== locale) {
+                        setLocale(code);
+                      }
+                    }}
+                    className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 min-h-[44px] text-left text-[13px] no-underline cursor-pointer transition hover:opacity-90 active:scale-[0.99]"
+                    style={{
+                      backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
+                      color: isActive ? 'var(--ink)' : 'var(--ink2)',
+                      fontWeight: isActive ? 600 : 400,
+                    }}
+                  >
+                    <span className="truncate">{meta.label}</span>
+                    {isActive ? (
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="w-3.5 h-3.5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={{ color: 'var(--accent)' }}
+                        aria-hidden="true"
+                      >
+                        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                      </svg>
+                    ) : (
+                      <span
+                        className="font-ed-mono text-[10px] shrink-0 opacity-60"
+                        style={{ color: 'var(--ink3)' }}
+                      >
+                        {meta.shortLabel}
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

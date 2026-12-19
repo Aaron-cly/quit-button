@@ -1,5 +1,5 @@
 import { getCulpritLabel } from '../data/culprits';
-import type { Locale } from '../i18n';
+import { type Locale, isChineseLocale } from '../i18n';
 import type {
   CulpritTally,
   SignalMilestone,
@@ -32,7 +32,7 @@ export interface TopCulpritSummary {
 
 export function formatQuotedCulprit(label: string, locale: Locale = 'en'): string {
   const trimmed = label.trim();
-  if (locale === 'zh-TW') {
+  if (isChineseLocale(locale)) {
     if (
       (trimmed.startsWith('「') && trimmed.endsWith('」')) ||
       (trimmed.startsWith('"') && trimmed.endsWith('"'))

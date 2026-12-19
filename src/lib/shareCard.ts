@@ -1,6 +1,6 @@
 import { SITE_URL } from '../config';
 import { getSpiceMeta } from '../data/templates';
-import { type Locale, getMessages } from '../i18n';
+import { type Locale, getCanonicalLocaleUrl, getMessages, isChineseLocale } from '../i18n';
 import type { SpiceLevel } from '../types/protocol';
 
 export interface ShareCardData {
@@ -17,11 +17,24 @@ export interface ShareCardData {
 const CARD_W = 1080;
 const CARD_H = 1350;
 const DISPLAY_FONT =
-  'Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang TC", "Noto Serif TC", "Noto Sans TC", "Microsoft JhengHei", ui-serif, serif';
+  'Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang TC", "PingFang HK", "Noto Serif TC", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", ui-serif, serif';
 const MONO_FONT =
-  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace';
+  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang TC", "PingFang HK", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", monospace';
 const SANS_FONT =
-  'ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif';
+  'ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang HK", "Noto Sans TC", "Noto Sans HK", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif';
+const DISPLAY_FONT_HK =
+  'Georgia, "Iowan Old Style", "Palatino Linotype", "PingFang HK", "Noto Sans HK", "PingFang TC", "Noto Serif TC", "Microsoft JhengHei", ui-serif, serif';
+const MONO_FONT_HK =
+  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "PingFang HK", "Noto Sans HK", "PingFang TC", "Microsoft JhengHei", monospace';
+const SANS_FONT_HK =
+  'ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans HK", "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif';
+
+function getCardFonts(locale: Locale) {
+  if (locale === 'zh-HK') {
+    return { display: DISPLAY_FONT_HK, mono: MONO_FONT_HK, sans: SANS_FONT_HK };
+  }
+  return { display: DISPLAY_FONT, mono: MONO_FONT, sans: SANS_FONT };
+}
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -218,6 +231,7 @@ export async function renderShareCardToCanvas(
   if (!ctx) return;
 
   const locale = data.locale ?? 'en';
+  const fonts = getCardFonts(locale);
   const copy = getMessages(locale).shareCardCanvas;
   const meta = getSpiceMeta(locale)[data.spice];
 
@@ -237,14 +251,14 @@ export async function renderShareCardToCanvas(
   ctx.fill();
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `700 28px ${MONO_FONT}`;
+  ctx.font = `700 28px ${fonts.mono}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(copy.ejectionNotice, 112, 93);
 
   // Spice Pill (top right)
   const spiceText = copy.spicePill(data.spice, meta.name);
-  ctx.font = `700 22px ${MONO_FONT}`;
+  ctx.font = `700 22px ${fonts.mono}`;
   const pillTextW = ctx.measureText(spiceText).width;
   const pillW = pillTextW + 44;
   const pillH = 48;
@@ -291,11 +305,11 @@ export async function renderShareCardToCanvas(
 
   const drawHeaderRow = (label: string, value: string, y: number, boldValue: boolean) => {
     ctx.fillStyle = '#71717a';
-    ctx.font = `500 26px ${SANS_FONT}`;
+    ctx.font = `500 26px ${fonts.sans}`;
     ctx.fillText(label, labelX, y);
 
     ctx.fillStyle = '#18181b';
-    ctx.font = `${boldValue ? 700 : 500} 26px ${SANS_FONT}`;
+    ctx.font = `${boldValue ? 700 : 500} 26px ${fonts.sans}`;
     ctx.fillText(truncateToWidth(ctx, value, maxHeaderValW), valueX, y);
   };
 
@@ -319,7 +333,7 @@ export async function renderShareCardToCanvas(
     fontSize = candidateSize;
     lineHeight = Math.round(candidateSize * 1.5);
     blankGap = Math.round(candidateSize * 0.875);
-    ctx.font = `400 ${fontSize}px ${SANS_FONT}`;
+    ctx.font = `400 ${fontSize}px ${fonts.sans}`;
     wrappedLines = wrapTextParagraphs(ctx, data.body, bodyMaxW);
 
     let totalH = 0;
@@ -330,7 +344,7 @@ export async function renderShareCardToCanvas(
   }
 
   ctx.fillStyle = '#18181b';
-  ctx.font = `400 ${fontSize}px ${SANS_FONT}`;
+  ctx.font = `400 ${fontSize}px ${fonts.sans}`;
   let cursorY = bodyStartY;
   for (const line of wrappedLines) {
     if (line === '') {
@@ -345,7 +359,7 @@ export async function renderShareCardToCanvas(
   // 5. Optional Culprit Stamp (bottom-left of email card)
   if (data.culpritLabel) {
     const stampText = copy.triggerPill(data.culpritLabel);
-    ctx.font = `700 22px ${MONO_FONT}`;
+    ctx.font = `700 22px ${fonts.mono}`;
     const stampTextW = ctx.measureText(stampText).width;
     const stampW = Math.min(cardW - 96, stampTextW + 40);
     const stampH = 48;
@@ -371,12 +385,12 @@ export async function renderShareCardToCanvas(
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8e929b';
-  ctx.font = `600 24px ${MONO_FONT}`;
+  ctx.font = `600 24px ${fonts.mono}`;
   ctx.fillText(copy.footerCount(countDisplay), 64, 1266);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `700 24px ${MONO_FONT}`;
+  ctx.font = `700 24px ${fonts.mono}`;
   ctx.fillText(SITE_URL, CARD_W - 64, 1266);
 }
 
@@ -545,7 +559,7 @@ export async function shareOrDownloadCard(
   return shareCardBlob(blob, {
     filename,
     title: modalCopy.shareTitle,
-    text: modalCopy.shareText(SITE_URL),
+    text: modalCopy.shareText(getCanonicalLocaleUrl(locale)),
   });
 }
 
@@ -578,6 +592,7 @@ export async function renderFriendCheckInCardToCanvas(
   if (!ctx) return;
 
   const locale = data.locale ?? 'en';
+  const fonts = getCardFonts(locale);
   const copy = getMessages(locale).shareCardCanvas;
 
   // 1. Outer Dark Frame (0, 0, 1080, 1350)
@@ -596,14 +611,14 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.fill();
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `700 28px ${MONO_FONT}`;
+  ctx.font = `700 28px ${fonts.mono}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(copy.sosHeader, 112, 93);
 
   // Slams Pill (top right)
   const pillText = copy.slamsPill(data.sessionImpacts);
-  ctx.font = `700 22px ${MONO_FONT}`;
+  ctx.font = `700 22px ${fonts.mono}`;
   const pillW = ctx.measureText(pillText).width + 44;
   const pillH = 48;
   const pillX = CARD_W - 64 - pillW;
@@ -640,7 +655,7 @@ export async function renderFriendCheckInCardToCanvas(
 
   // Wellness Check Stamp inside card header
   const stampText = copy.wellnessStamp;
-  ctx.font = `700 22px ${MONO_FONT}`;
+  ctx.font = `700 22px ${fonts.mono}`;
   const stampW = ctx.measureText(stampText).width + 36;
   const stampH = 46;
   const stampX = 112;
@@ -659,27 +674,39 @@ export async function renderFriendCheckInCardToCanvas(
   ctx.fillText(stampText, stampX + 18, stampY + stampH / 2 + 1);
 
   ctx.fillStyle = '#71717a';
-  ctx.font = `600 22px ${MONO_FONT}`;
+  ctx.font = `600 22px ${fonts.mono}`;
   ctx.textAlign = 'right';
   ctx.fillText(copy.caseStamp, cardX + cardW - 48, cardY + headerH / 2 + 1);
 
-  // 4. Big Display Headline
+  // 4. Big Display Headline (auto-fit to stay balanced within 3 lines when possible)
   const contentX = 112;
   const contentW = cardW - 96;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#13212a';
-  ctx.font = `700 ${locale === 'zh-TW' ? 56 : 62}px ${DISPLAY_FONT}`;
 
-  const headlineLines = wrapTextParagraphs(ctx, data.cardHeadline, contentW);
-  let cursorY = cardY + headerH + 108;
-  for (const line of headlineLines.slice(0, 4)) {
+  const headlineSizes = isChineseLocale(locale) ? [56, 50, 44] : [60, 52, 46];
+  let headlineFontSize = headlineSizes[headlineSizes.length - 1];
+  let headlineLines: string[] = [];
+  for (const size of headlineSizes) {
+    ctx.font = `700 ${size}px ${fonts.display}`;
+    headlineLines = wrapTextParagraphs(ctx, data.cardHeadline, contentW);
+    headlineFontSize = size;
+    if (headlineLines.length <= 3) break;
+  }
+
+  const lineHeight = Math.round(headlineFontSize * 1.32);
+  const renderedLines = headlineLines.slice(0, 4);
+  const blockH = renderedLines.length * lineHeight;
+  let cursorY =
+    cardY + headerH + Math.max(96, Math.round((686 - (cardY + headerH) - blockH) / 2) + headlineFontSize * 0.72);
+  for (const line of renderedLines) {
     ctx.fillText(line, contentX, cursorY);
-    cursorY += 78;
+    cursorY += lineHeight;
   }
 
   // Subtle divider
-  const gridTopY = Math.max(cursorY + 26, 686);
+  const gridTopY = Math.max(cursorY + 18, 686);
   ctx.fillStyle = '#e4e4e7';
   ctx.fillRect(contentX, gridTopY - 28, contentW, 2);
 
@@ -712,7 +739,7 @@ export async function renderFriendCheckInCardToCanvas(
     ctx.stroke();
 
     ctx.fillStyle = '#71717a';
-    ctx.font = `700 20px ${MONO_FONT}`;
+    ctx.font = `700 20px ${fonts.mono}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(stat.label, x + 28, y + 48);
@@ -720,14 +747,14 @@ export async function renderFriendCheckInCardToCanvas(
     ctx.fillStyle = stat.accent ? '#d92b14' : '#18181b';
     const hasCjk = CJK_CHAR_RE.test(stat.value);
     const isLongVal = stat.value.length > 14 || (hasCjk && stat.value.length > 6);
-    ctx.font = `700 ${isLongVal ? 30 : 42}px ${isLongVal || hasCjk ? SANS_FONT : MONO_FONT}`;
+    ctx.font = `700 ${isLongVal ? 30 : 42}px ${isLongVal || hasCjk ? fonts.sans : fonts.mono}`;
     ctx.fillText(truncateToWidth(ctx, stat.value, cellW - 56), x + 28, y + 106);
   });
 
   // 6. Deadpan Footer Note inside card
   const noteY = cardY + cardH - 54;
   ctx.fillStyle = '#52525b';
-  ctx.font = `500 26px ${SANS_FONT}`;
+  ctx.font = `500 26px ${fonts.sans}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(truncateToWidth(ctx, data.cardFooterNote, contentW), contentX, noteY);
@@ -735,12 +762,12 @@ export async function renderFriendCheckInCardToCanvas(
   // 7. Outer Dark Footer Telemetry (y: 1266)
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8e929b';
-  ctx.font = `600 24px ${MONO_FONT}`;
+  ctx.font = `600 24px ${fonts.mono}`;
   ctx.fillText(copy.sosFooter, 64, 1266);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `700 24px ${MONO_FONT}`;
+  ctx.font = `700 24px ${fonts.mono}`;
   ctx.fillText(SITE_URL, CARD_W - 64, 1266);
 }
 

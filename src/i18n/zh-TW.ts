@@ -36,8 +36,8 @@ export const ZH_TW_MESSAGES: Messages = {
     sfxOffLabel: '靜音',
     muteSfxAria: '關閉音效',
     unmuteSfxAria: '開啟音效',
-    langToggleAria: 'Switch language to English',
-    langToggleTitle: '切換為 English',
+    langToggleAria: '選擇語言',
+    langToggleTitle: '切換語言',
   },
 
   desk: {
@@ -218,17 +218,17 @@ export const ZH_TW_MESSAGES: Messages = {
     subjectLabel: '主旨：',
     triggerPill: (culprit) => `導火線：${culprit}`,
     footerCount: (formattedCount) => `今日 ${formattedCount} 位想離職者之一`,
-    sosHeader: 'SOS // 親友關懷通報',
+    sosHeader: 'SOS // 快來勸退我離職',
     slamsPill: (count) => `猛拍 ${count} 下`,
-    wellnessStamp: '職場求救訊號',
+    wellnessStamp: '瀕臨遞信',
     caseStamp: '編號 #QB-447 · 下午 4:48',
     statSlams: '拍擊次數',
     statDesks: '拍碎桌子',
     statVelocity: '暴怒速度',
     statVelocityValue: (slamsPerSec) => `${slamsPerSec} 下/秒`,
     statTrigger: '主要導火線',
-    sosFooter: '快來救我 · 轉發給朋友',
-    friendShareTitle: '朋友快來關心我 — 離職按鈕',
+    sosFooter: '給我留下的理由 · 轉發給朋友',
+    friendShareTitle: '快告訴我為什麼不該離職 — 離職按鈕',
   },
 
   checkIn: {
@@ -240,14 +240,15 @@ export const ZH_TW_MESSAGES: Messages = {
       `一口氣不間斷猛拍 ${impacts} 下早就超過單純發洩了。把這張圖卡傳給朋友，讓他們知道要關心你。`,
     subcopyDefault:
       '對著網頁按鈕猛拍 60 下早就超過單純發洩了。把這張圖卡傳給朋友，讓他們知道要來關心你一下。',
-    cardHeadline: (impacts) => `我剛剛猛拍了離職按鈕 ${impacts} 下，拜託來關心我一下。`,
-    cardFooterMultiDesk: (desks) => `報銷 ${desks} 張桌子、滿地咖啡。快來救我（或丟個職缺）。`,
-    cardFooterDefault: '咖啡全灑、鍵帽噴光。請支援咖啡（或內推職缺）。',
+    cardHeadline: (impacts) => `我剛剛猛拍了離職按鈕 ${impacts} 下，拜託告訴我為什麼不該離職。`,
+    cardFooterMultiDesk: (desks) =>
+      `報銷 ${desks} 張桌子、滿地咖啡。只收認真理由（加薪可以考慮）。`,
+    cardFooterDefault: '咖啡全灑、鍵帽噴光。只收認真理由（加薪可以考慮）。',
     deskPhraseZero: '桌子奇蹟似地還完好',
     deskPhraseOne: '拍碎了 1 張桌子',
     deskPhraseMany: (desks) => `拍碎了 ${desks} 張桌子`,
     shareText: (impacts, deskPhrase, culpritLabel, siteUrl) =>
-      `我剛剛猛拍了離職按鈕 ${impacts} 下（${deskPhrase} · 導火線：${culpritLabel}），拜託來關心我一下。${siteUrl}`,
+      `我剛剛猛拍了離職按鈕 ${impacts} 下（${deskPhrase} · 導火線：${culpritLabel}），拜託告訴我為什麼不該離職。${siteUrl}`,
     eyebrowSmash: (impacts) => `連拍達成 // 共 ${impacts} 下`,
     eyebrowNormal: (impacts) => `職場關懷通報 // 共 ${impacts} 下`,
     closeAria: '關閉職場關懷視窗',

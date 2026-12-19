@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { renderLetter } from '../data/templates';
+import { isChineseLocale } from '../i18n';
 import { useI18n } from '../i18n/context';
 import {
   ENVELOPE_TIMINGS,
@@ -77,7 +78,7 @@ export function EnvelopeRevealOverlay({
   }, [open, origin]);
 
   const excerpt = useMemo(
-    () => getLetterPreviewExcerpt(letter.body, locale === 'zh-TW' ? 95 : 155),
+    () => getLetterPreviewExcerpt(letter.body, isChineseLocale(locale) ? 95 : 155),
     [letter.body, locale],
   );
 
