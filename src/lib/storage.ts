@@ -6,8 +6,6 @@ export interface LocalUserState {
   firstPressDate: string; // YYYY-MM-DD (empty if never pressed)
   pressDays: string[]; // Unique YYYY-MM-DD dates pressed
   totalLocalPresses: number; // Cumulative local impacts
-  hasSentEmail: boolean; // Session-only flag (resets on refresh)
-  sentTimestamp?: number;
   soundMuted: boolean;
   smashMode?: boolean;
   surfacePreference?: SurfaceMode;
@@ -49,7 +47,6 @@ export function createDefaultLocalState(now = new Date()): LocalUserState {
     firstPressDate: '',
     pressDays: [],
     totalLocalPresses: 0,
-    hasSentEmail: false,
     soundMuted: false,
     smashMode: false,
     lastFields: {
@@ -88,8 +85,6 @@ export function loadLocalState(now = new Date()): LocalUserState {
         typeof parsed.totalLocalPresses === 'number' && Number.isFinite(parsed.totalLocalPresses)
           ? Math.max(0, Math.floor(parsed.totalLocalPresses))
           : 0,
-      hasSentEmail: false,
-      sentTimestamp: undefined,
       soundMuted: Boolean(parsed.soundMuted),
       smashMode: Boolean(parsed.smashMode),
       surfacePreference,
@@ -118,10 +113,7 @@ export function loadLocalState(now = new Date()): LocalUserState {
 export function saveLocalState(state: LocalUserState): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    const persisted: Partial<LocalUserState> = { ...state };
-    delete persisted.hasSentEmail;
-    delete persisted.sentTimestamp;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore private-mode / quota errors
   }
@@ -139,14 +131,6 @@ export function recordLocalPress(state: LocalUserState, now = new Date()): Local
     firstPressDate,
     pressDays,
     totalLocalPresses: state.totalLocalPresses + 1,
-  };
-}
-
-export function recordLocalSent(state: LocalUserState, now = new Date()): LocalUserState {
-  return {
-    ...state,
-    hasSentEmail: true,
-    sentTimestamp: now.getTime(),
   };
 }
 
@@ -171,24 +155,16 @@ export function getSessionImpactMessage(sessionImpacts: number): string {
 }
 
 /**
- * Escalating Repeat-Visit Callout Priority (Spec 01 §6):
- * 1. hasSentEmail === true
- * 2. pressDays.length >= 5
- * 3. pressDays.length >= 2
- * 4. sessionImpacts >= 1 (tiered copy at 1–4, 5, 10, 20, 30, 40+)
- * 5. Default: hidden (null)
+ * Escalating Repeat-Visit Callout Priority:
+ * 1. pressDays.length >= 5
+ * 2. pressDays.length >= 2
+ * 3. sessionImpacts >= 1 (tiered copy at 1–4, 5, 10, 20, 30, 40+)
+ * 4. Default: hidden (null)
  */
 export function getRepeatCallout(
   state: LocalUserState,
   sessionImpacts: number,
 ): RepeatCalloutInfo | null {
-  if (state.hasSentEmail) {
-    return {
-      tone: 'good',
-      message: 'Departure logged. Welcome to the other side.',
-    };
-  }
-
   const formattedDate = state.firstPressDate ? formatShortDate(state.firstPressDate) : 'recently';
 
   if (state.pressDays.length >= 5) {

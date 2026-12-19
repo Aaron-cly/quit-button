@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
-import type { RenderedLetter } from '../data/templates';
+import { renderLetter } from '../data/templates';
 import {
   ENVELOPE_TIMINGS,
   type EnvelopeOrigin,
@@ -8,11 +8,16 @@ import {
   getLetterPreviewExcerpt,
 } from '../lib/envelopeSequence';
 import { soundEngine } from '../lib/sound';
+import type { CulpritId, SpiceLevel } from '../types/protocol';
 
 interface EnvelopeRevealOverlayProps {
   open: boolean;
   origin: EnvelopeOrigin | null;
-  letter: RenderedLetter;
+  culprit: CulpritId | null;
+  spice: SpiceLevel;
+  bossName: string;
+  yourName: string;
+  lastDay: string;
   culpritLabel: string | null;
   onHandoffStart: () => void;
   onComplete: () => void;
@@ -22,12 +27,27 @@ interface EnvelopeRevealOverlayProps {
 export function EnvelopeRevealOverlay({
   open,
   origin,
-  letter,
+  culprit,
+  spice,
+  bossName,
+  yourName,
+  lastDay,
   culpritLabel,
   onHandoffStart,
   onComplete,
   onSkip,
 }: EnvelopeRevealOverlayProps) {
+  const letter = useMemo(
+    () =>
+      renderLetter({
+        culprit,
+        spice,
+        bossName,
+        yourName,
+        lastDay,
+      }),
+    [culprit, spice, bossName, yourName, lastDay],
+  );
   const [phase, setPhase] = useState<EnvelopePhase>('bursting');
   const [flapBehindLetter, setFlapBehindLetter] = useState(false);
   const [canBackdropSkip, setCanBackdropSkip] = useState(false);

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PRESENCE_THRESHOLD } from '../config';
 import { getCulpritLabel } from '../data/culprits';
 import {
   type FeedRow,
@@ -11,7 +10,6 @@ import type { CulpritId, CulpritTally, TickerEvent } from '../types/protocol';
 
 interface EditorialTelemetryProps {
   wantToQuit24h: number;
-  actuallySentAllTime: number;
   activeUsers: number | null;
   lastSignalAt: number | null;
   recentEvents: TickerEvent[];
@@ -31,10 +29,6 @@ function formatRelativeTime(ts: number, now: number): string {
 }
 
 function renderRowDetail(row: FeedRow): string {
-  if (row.kind === 'sent') {
-    return `Ejection confirmed · Lvl ${row.spice ?? 1}`;
-  }
-
   const culpritLabel = getCulpritLabel(row.culprit);
   const quoted = culpritLabel ? formatQuotedCulprit(culpritLabel) : null;
 
@@ -57,7 +51,6 @@ function renderRowDetail(row: FeedRow): string {
 
 export function EditorialTelemetry({
   wantToQuit24h,
-  actuallySentAllTime,
   activeUsers,
   lastSignalAt,
   recentEvents,
@@ -71,14 +64,12 @@ export function EditorialTelemetry({
     return () => window.clearInterval(id);
   }, []);
 
-  const showLivePresence = activeUsers !== null && activeUsers >= PRESENCE_THRESHOLD;
+  const isOnline = activeUsers !== null && activeUsers > 0;
   const visibleRows = useMemo(() => buildFeedRows(recentEvents, 3), [recentEvents]);
   const topReasons = useMemo(() => computeTopCulpritShares(topCulprits, 3), [topCulprits]);
 
   let presenceLabel: string;
-  if (showLivePresence) {
-    presenceLabel = `${activeUsers.toLocaleString('en-US')} people staring at the button right now`;
-  } else if (lastSignalAt !== null) {
+  if (lastSignalAt !== null) {
     const rel = formatRelativeTime(lastSignalAt, now);
     presenceLabel =
       rel === 'Just now' ? 'Last signal just now · Live log' : `Last signal ${rel} · Recent log`;
@@ -88,9 +79,9 @@ export function EditorialTelemetry({
 
   return (
     <div id="block-telemetry" className="hero-block-telemetry space-y-4 min-w-0">
-      {/* Unboxed Two-Counter Irony */}
-      <div className="flex flex-wrap gap-x-10 gap-y-4 pt-1">
-        <div className="flex flex-col">
+      {/* Unboxed Rolling 24h & Online Counters */}
+      <div className="grid grid-cols-2 gap-x-5 sm:flex sm:flex-wrap sm:gap-x-10 gap-y-3 pt-1">
+        <div className="flex flex-col min-w-0">
           <strong
             id="counter-quit"
             className="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums"
@@ -103,16 +94,21 @@ export function EditorialTelemetry({
           </span>
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex flex-col min-w-0">
           <strong
-            id="counter-sent"
-            className="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums"
-            style={{ color: 'var(--good)' }}
+            id="counter-online"
+            className="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums flex items-center gap-2"
+            style={{ color: isOnline ? 'var(--good)' : 'var(--ink)' }}
           >
-            {actuallySentAllTime.toLocaleString('en-US')}
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'dot-pulse' : ''}`}
+              style={{ backgroundColor: isOnline ? 'var(--good)' : 'var(--ink3)' }}
+              aria-hidden="true"
+            />
+            <span>{activeUsers !== null ? activeUsers.toLocaleString('en-US') : '—'}</span>
           </strong>
           <span className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--ink3)' }}>
-            Actually sent the email
+            Clicking the button right now
           </span>
         </div>
       </div>
@@ -183,8 +179,8 @@ export function EditorialTelemetry({
         <div className="flex items-center gap-2 text-xs font-ed-mono">
           <span
             id="presence-dot"
-            className={`w-2 h-2 rounded-full shrink-0 ${showLivePresence ? 'dot-pulse' : ''}`}
-            style={{ backgroundColor: showLivePresence ? 'var(--good)' : 'var(--stamp)' }}
+            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'dot-pulse' : ''}`}
+            style={{ backgroundColor: isOnline ? 'var(--good)' : 'var(--stamp)' }}
           />
           <span id="presence-text" style={{ color: 'var(--ink2)' }}>
             {presenceLabel}
@@ -203,28 +199,17 @@ export function EditorialTelemetry({
             visibleRows.map((row) => {
               const relTime = formatRelativeTime(row.ts, now);
               const detail = renderRowDetail(row);
-              const isSent = row.kind === 'sent';
               const hasMilestone = Boolean(row.milestone);
 
-              const borderColor = isSent
-                ? 'var(--good)'
-                : row.live
-                  ? 'var(--accent)'
-                  : hasMilestone
-                    ? 'var(--stamp)'
-                    : 'var(--rule)';
+              const borderColor = row.live
+                ? 'var(--accent)'
+                : hasMilestone
+                  ? 'var(--stamp)'
+                  : 'var(--rule)';
 
-              const cityColor = isSent
-                ? 'var(--good)'
-                : row.live || hasMilestone
-                  ? 'var(--ink)'
-                  : 'var(--ink2)';
+              const cityColor = row.live || hasMilestone ? 'var(--ink)' : 'var(--ink2)';
 
-              const detailColor = isSent
-                ? 'var(--good)'
-                : row.live
-                  ? 'var(--ink)'
-                  : 'var(--ink3)';
+              const detailColor = row.live ? 'var(--ink)' : 'var(--ink3)';
 
               return (
                 <li
@@ -241,8 +226,8 @@ export function EditorialTelemetry({
                   <span
                     className="shrink-0 font-ed-mono text-[11px] whitespace-nowrap tabular-nums"
                     style={{
-                      color: isSent ? 'var(--good)' : row.live ? 'var(--ink2)' : 'var(--ink3)',
-                      opacity: isSent ? 0.85 : 0.8,
+                      color: row.live ? 'var(--ink2)' : 'var(--ink3)',
+                      opacity: 0.8,
                     }}
                   >
                     {relTime}

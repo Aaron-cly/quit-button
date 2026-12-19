@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckInModal } from './components/CheckInModal';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CulpritConsole } from './components/CulpritConsole';
 import { EditorialTelemetry } from './components/EditorialTelemetry';
-import { EnvelopeRevealOverlay } from './components/EnvelopeRevealOverlay';
 import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
-import { ReasonModal } from './components/ReasonModal';
-import { ResignationDrawer } from './components/ResignationDrawer';
 import { TopUtilityBar } from './components/TopUtilityBar';
 import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
 import { getCulpritLabel } from './data/culprits';
-import { renderLetter } from './data/templates';
 import { RealtimeClient, type RealtimeState } from './lib/realtime';
 import { SHATTER_HITS } from './lib/deskPhysics';
 import type { EnvelopeOrigin } from './lib/envelopeSequence';
@@ -31,14 +26,28 @@ import {
   getRepeatCallout,
   loadLocalState,
   recordLocalPress,
-  recordLocalSent,
   saveLocalState,
 } from './lib/storage';
 import type { CulpritId, SignalMilestone, SpiceLevel } from './types/protocol';
 
+const loadResignationDrawer = () =>
+  import('./components/ResignationDrawer').then((m) => ({ default: m.ResignationDrawer }));
+const loadReasonModal = () =>
+  import('./components/ReasonModal').then((m) => ({ default: m.ReasonModal }));
+const loadEnvelopeRevealOverlay = () =>
+  import('./components/EnvelopeRevealOverlay').then((m) => ({
+    default: m.EnvelopeRevealOverlay,
+  }));
+const loadCheckInModal = () =>
+  import('./components/CheckInModal').then((m) => ({ default: m.CheckInModal }));
+
+const ResignationDrawer = lazy(loadResignationDrawer);
+const ReasonModal = lazy(loadReasonModal);
+const EnvelopeRevealOverlay = lazy(loadEnvelopeRevealOverlay);
+const CheckInModal = lazy(loadCheckInModal);
+
 const INITIAL_REALTIME: RealtimeState = {
   wantToQuit24h: 0,
-  actuallySentAllTime: 0,
   activeUsers: null,
   lastSignalAt: null,
   recentEvents: [],
@@ -56,7 +65,6 @@ export function App() {
 
   const [realtime, setRealtime] = useState<RealtimeState>(INITIAL_REALTIME);
   const [optimisticQuitDelta, setOptimisticQuitDelta] = useState(0);
-  const [optimisticSentDelta, setOptimisticSentDelta] = useState(0);
 
   // Core interaction state machine
   const [coverOpen, setCoverOpen] = useState(false);
@@ -107,6 +115,11 @@ export function App() {
     checkInOpenRef.current = checkInOpen;
   }, [drawerOpen, envelopeRevealOpen, checkInOpen]);
 
+  // Inform RealtimeClient when ReasonModal opens/closes so Option A flush timer waits cleanly
+  useEffect(() => {
+    realtimeClientRef.current?.setReasonModalOpen(reasonModalOpen);
+  }, [reasonModalOpen]);
+
   const surface: SurfaceMode = localState.surfacePreference ?? 'dark';
   const smashMode = Boolean(localState.smashMode);
   const suppressPeek = smashMode && sessionImpacts < SMASH_CHECK_IN_MODAL_HITS;
@@ -127,13 +140,15 @@ export function App() {
     document.body.style.color = surface === 'dark' ? '#E1E9E6' : '#13212A';
   }, [surface]);
 
-  // Connect WebSocket + HTTP fallback realtime hub
+  // Connect WebSocket + delayed HTTP fallback realtime hub
   useEffect(() => {
     const client = new RealtimeClient({
       onState: (nextState) => {
         setRealtime(nextState);
-        setOptimisticQuitDelta(0);
-        setOptimisticSentDelta(0);
+        // Preserve local +1 optimistic counter while Option A press is still buffered locally
+        if (!client.hasPendingPress()) {
+          setOptimisticQuitDelta(0);
+        }
       },
     });
     realtimeClientRef.current = client;
@@ -163,7 +178,6 @@ export function App() {
   }, []);
 
   const displayedQuit24h = realtime.wantToQuit24h + optimisticQuitDelta;
-  const displayedSentAllTime = realtime.actuallySentAllTime + optimisticSentDelta;
 
   const repeatCallout = useMemo(
     () => getRepeatCallout(localState, sessionImpacts),
@@ -180,24 +194,6 @@ export function App() {
         smashMode: checkInFromSmash,
       }),
     [sessionImpacts, desksDestroyed, checkInElapsedMs, culprit, checkInFromSmash],
-  );
-
-  const letter = useMemo(
-    () =>
-      renderLetter({
-        culprit,
-        spice,
-        bossName: localState.lastFields.bossName,
-        yourName: localState.lastFields.yourName,
-        lastDay: localState.lastFields.lastDay,
-      }),
-    [
-      culprit,
-      spice,
-      localState.lastFields.bossName,
-      localState.lastFields.yourName,
-      localState.lastFields.lastDay,
-    ],
   );
 
   const handleToggleSound = useCallback(() => {
@@ -303,6 +299,18 @@ export function App() {
 
     if (!fired) {
       setFired(true);
+    }
+
+    // Background prefetch lazy overlays right before they trigger (0 bytes on cold load)
+    if (!smashModeRef.current && nextSessionImpacts === REASON_MODAL_HITS - 2) {
+      void loadReasonModal();
+    } else if (!smashModeRef.current && nextSessionImpacts === AUTO_DRAFT_HITS - 3) {
+      void loadEnvelopeRevealOverlay();
+    } else if (
+      (!smashModeRef.current && nextSessionImpacts === CHECK_IN_MODAL_HITS - 3) ||
+      (smashModeRef.current && nextSessionImpacts === SMASH_CHECK_IN_MODAL_HITS - 3)
+    ) {
+      void loadCheckInModal();
     }
 
     // Normal mode 10x milestone: After the desk shatter animation settles, prompt for a reason to quit
@@ -457,11 +465,12 @@ export function App() {
       lastGlobalPressAtRef.current = now;
       hasGlobalPressRef.current = true;
       setOptimisticQuitDelta((d) => d + 1);
-      void realtimeClientRef.current?.sendPress(culprit);
-    }
-
-    if (milestoneToEnrich && hasGlobalPressRef.current) {
-      void realtimeClientRef.current?.sendEnrich({ milestone: milestoneToEnrich });
+      realtimeClientRef.current?.queuePress(culprit, milestoneToEnrich);
+    } else {
+      realtimeClientRef.current?.recordClickActivity();
+      if (milestoneToEnrich && hasGlobalPressRef.current) {
+        realtimeClientRef.current?.queueMilestone(milestoneToEnrich);
+      }
     }
   }, [clearAllPings, culprit, fired]);
 
@@ -509,7 +518,7 @@ export function App() {
     soundEngine.playChipToggle(next !== null);
     setCulprit(next);
     if (next !== null && hasGlobalPressRef.current) {
-      void realtimeClientRef.current?.sendEnrich({ culprit: next });
+      realtimeClientRef.current?.queueCulprit(next);
     }
   }, []);
 
@@ -530,13 +539,6 @@ export function App() {
     },
     [],
   );
-
-  const handleConfirmSent = useCallback(() => {
-    if (localState.hasSentEmail) return;
-    setLocalState((prev) => recordLocalSent(prev));
-    setOptimisticSentDelta((d) => d + 1);
-    void realtimeClientRef.current?.sendConfirmed(culprit, spice);
-  }, [culprit, localState.hasSentEmail, spice]);
 
   return (
     <div
@@ -622,10 +624,9 @@ export function App() {
                 onResetDesk={handleResetDesk}
               />
 
-              {/* BLOCK C: Unboxed Two-Counter Irony + Top Reasons + Live Dispatch Log */}
+              {/* BLOCK C: Rolling 24h Counter + Top Reasons + Live Dispatch Log */}
               <EditorialTelemetry
                 wantToQuit24h={displayedQuit24h}
-                actuallySentAllTime={displayedSentAllTime}
                 activeUsers={realtime.activeUsers}
                 lastSignalAt={realtime.lastSignalAt}
                 recentEvents={realtime.recentEvents}
@@ -660,70 +661,88 @@ export function App() {
         <div id="peek-spacer" className="h-14 shrink-0" aria-hidden="true" />
       )}
 
-      {/* Peekable Bottom Sheet + View 2 Drawer + View 3 4:5 Share Card Modal */}
-      <ResignationDrawer
-        fired={fired}
-        drawerOpen={drawerOpen}
-        onOpenDrawer={() => {
-          if (reasonModalTimerRef.current !== null) {
-            window.clearTimeout(reasonModalTimerRef.current);
-            reasonModalTimerRef.current = null;
-          }
-          setReasonModalOpen(false);
-          clearAllPings();
-          setDrawerOpen(true);
-        }}
-        onCloseDrawer={() => setDrawerOpen(false)}
-        spice={spice}
-        onChangeSpice={handleChangeSpice}
-        culprit={culprit}
-        onSelectCulprit={handleSelectCulprit}
-        bossName={localState.lastFields.bossName}
-        yourName={localState.lastFields.yourName}
-        lastDay={localState.lastFields.lastDay}
-        onChangeBossName={(v) => handleFieldChange('bossName', v)}
-        onChangeYourName={(v) => handleFieldChange('yourName', v)}
-        onChangeLastDay={(v) => handleFieldChange('lastDay', v)}
-        letter={letter}
-        wantToQuit24h={displayedQuit24h}
-        hasSentEmail={localState.hasSentEmail}
-        onConfirmSent={handleConfirmSent}
-        autoEscalatedAt40={autoEscalatedAt40}
-        suppressPeek={suppressPeek}
-      />
+      {/* Peekable Bottom Sheet + View 2 Drawer + View 3 4:5 Share Card Modal (lazy-loaded on first press) */}
+      {(fired || drawerOpen) && (
+        <Suspense fallback={null}>
+          <ResignationDrawer
+            fired={fired}
+            drawerOpen={drawerOpen}
+            onOpenDrawer={() => {
+              if (reasonModalTimerRef.current !== null) {
+                window.clearTimeout(reasonModalTimerRef.current);
+                reasonModalTimerRef.current = null;
+              }
+              setReasonModalOpen(false);
+              clearAllPings();
+              realtimeClientRef.current?.flushPending();
+              setDrawerOpen(true);
+            }}
+            onCloseDrawer={() => setDrawerOpen(false)}
+            spice={spice}
+            onChangeSpice={handleChangeSpice}
+            culprit={culprit}
+            onSelectCulprit={handleSelectCulprit}
+            bossName={localState.lastFields.bossName}
+            yourName={localState.lastFields.yourName}
+            lastDay={localState.lastFields.lastDay}
+            onChangeBossName={(v) => handleFieldChange('bossName', v)}
+            onChangeYourName={(v) => handleFieldChange('yourName', v)}
+            onChangeLastDay={(v) => handleFieldChange('lastDay', v)}
+            wantToQuit24h={displayedQuit24h}
+            autoEscalatedAt40={autoEscalatedAt40}
+            suppressPeek={suppressPeek}
+          />
+        </Suspense>
+      )}
 
-      {/* 10x Desk-Shatter Reason Selector Modal */}
-      <ReasonModal
-        open={reasonModalOpen}
-        selectedCulprit={culprit}
-        onSelectCulprit={handleSelectCulprit}
-        onClose={() => setReasonModalOpen(false)}
-      />
+      {/* 10x Desk-Shatter Reason Selector Modal (lazy-loaded) */}
+      {reasonModalOpen && (
+        <Suspense fallback={null}>
+          <ReasonModal
+            open={reasonModalOpen}
+            selectedCulprit={culprit}
+            onSelectCulprit={handleSelectCulprit}
+            onClose={() => setReasonModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Hidden 20x Fake Office Calendar Ping */}
       <OfficePingStack pings={activePings} onDismiss={handleDismissPing} />
 
-      {/* Hidden 40x Envelope Fly-Out & 3D Opening Letter Choreography */}
-      <EnvelopeRevealOverlay
-        open={envelopeRevealOpen}
-        origin={envelopeOrigin}
-        letter={letter}
-        culpritLabel={getCulpritLabel(culprit)}
-        onHandoffStart={handleEnvelopeHandoffStart}
-        onComplete={handleEnvelopeComplete}
-        onSkip={handleEnvelopeSkip}
-      />
+      {/* Hidden 40x Envelope Fly-Out & 3D Opening Letter Choreography (lazy-loaded) */}
+      {envelopeRevealOpen && (
+        <Suspense fallback={null}>
+          <EnvelopeRevealOverlay
+            open={envelopeRevealOpen}
+            origin={envelopeOrigin}
+            culprit={culprit}
+            spice={spice}
+            bossName={localState.lastFields.bossName}
+            yourName={localState.lastFields.yourName}
+            lastDay={localState.lastFields.lastDay}
+            culpritLabel={getCulpritLabel(culprit)}
+            onHandoffStart={handleEnvelopeHandoffStart}
+            onComplete={handleEnvelopeComplete}
+            onSkip={handleEnvelopeSkip}
+          />
+        </Suspense>
+      )}
 
-      {/* Hidden 60x / Smash 100x "Bro, you should talk to someone." + Friend Share Card Modal */}
-      <CheckInModal
-        open={checkInOpen}
-        report={checkInReport}
-        isDeskShattered={deskHits >= SHATTER_HITS}
-        smashMode={checkInFromSmash}
-        onClose={handleCloseCheckIn}
-        onOpenUnhingedDraft={handleOpenUnhingedFromCheckIn}
-        onResetDesk={handleResetDeskFromCheckIn}
-      />
+      {/* Hidden 60x / Smash 100x "Bro, you should talk to someone." + Friend Share Card Modal (lazy-loaded) */}
+      {checkInOpen && (
+        <Suspense fallback={null}>
+          <CheckInModal
+            open={checkInOpen}
+            report={checkInReport}
+            isDeskShattered={deskHits >= SHATTER_HITS}
+            smashMode={checkInFromSmash}
+            onClose={handleCloseCheckIn}
+            onOpenUnhingedDraft={handleOpenUnhingedFromCheckIn}
+            onResetDesk={handleResetDeskFromCheckIn}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

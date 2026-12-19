@@ -242,62 +242,6 @@ class SoundEngine {
     this.playTone('sine', 920, 560, 0.028, 0.1);
   }
 
-  /** Hold "I ACTUALLY SENT IT" (1.5s): rising low-pass synth swell that aborts cleanly */
-  startHoldSwell(durationMs = 1500): { stop: () => void } {
-    const ctx = this.getContext();
-    if (!ctx) return { stop: () => {} };
-
-    const now = ctx.currentTime;
-    const durSec = durationMs / 1000;
-
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(110, now);
-    osc.frequency.exponentialRampToValueAtTime(330, now + durSec);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(220, now);
-    filter.frequency.exponentialRampToValueAtTime(1850, now + durSec);
-    filter.Q.setValueAtTime(2.4, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + durSec);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + durSec + 0.06);
-
-    let stopped = false;
-    return {
-      stop: () => {
-        if (stopped) return;
-        stopped = true;
-        try {
-          const t = ctx.currentTime;
-          gain.gain.cancelScheduledValues(t);
-          gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), t);
-          gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
-          osc.stop(t + 0.05);
-        } catch {
-          // Already stopped
-        }
-      },
-    };
-  }
-
-  /** Ejection Confirmed: Warm dual-tone triangle chime (523.25 Hz C5 -> 783.99 Hz G5, 450ms) */
-  playEjectionConfirmed(): void {
-    this.vibrate([40, 40, 80]);
-    this.playTone('triangle', 523.25, 523.25, 0.24, 0.18, 0);
-    this.playTone('triangle', 783.99, 783.99, 0.36, 0.2, 0.1);
-  }
-
   /** Desk-shatter reason prompt (10x milestone): dry, restrained two-note cue */
   playReasonPrompt(): void {
     this.vibrate([16, 28, 16]);

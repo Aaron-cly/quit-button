@@ -5,7 +5,6 @@ import {
   getRepeatCallout,
   loadLocalState,
   recordLocalPress,
-  recordLocalSent,
   saveLocalState,
 } from '../lib/storage';
 
@@ -16,14 +15,14 @@ describe('localStorage repeat-visit escalation & helpers', () => {
     expect(createDefaultLocalState(base).smashMode).toBe(false);
   });
 
-  it('follows exact escalation priority rules (1 through 5)', () => {
+  it('follows exact escalation priority rules (1 through 4)', () => {
     const day1 = new Date(2026, 3, 1);
     let state = createDefaultLocalState(day1);
 
-    // Priority 5: hidden on clean first visit
+    // Priority 4: hidden on clean first visit
     expect(getRepeatCallout(state, 0)).toBeNull();
 
-    // Priority 4: 1+ impacts in a single session with escalating tiers
+    // Priority 3: 1+ impacts in a single session with escalating tiers
     state = recordLocalPress(state, day1);
     expect(getRepeatCallout(state, 1)).toEqual({
       tone: 'warn',
@@ -64,30 +63,24 @@ describe('localStorage repeat-visit escalation & helpers', () => {
       '55 impacts this session. The desk has officially resigned, too.',
     );
 
-    // Priority 3: 2+ unique days pressed
+    // Priority 2: 2+ unique days pressed
     state = recordLocalPress(state, new Date(2026, 3, 2));
-    const callout3 = getRepeatCallout(state, 5);
-    expect(callout3?.message).toContain('Day 2 since Apr 1');
+    const callout2 = getRepeatCallout(state, 5);
+    expect(callout2?.message).toContain('Day 2 since Apr 1');
 
-    // Priority 2: 5+ unique days pressed
+    // Priority 1: 5+ unique days pressed
     state = recordLocalPress(state, new Date(2026, 3, 3));
     state = recordLocalPress(state, new Date(2026, 3, 4));
     state = recordLocalPress(state, new Date(2026, 3, 5));
-    const callout2 = getRepeatCallout(state, 1);
-    expect(callout2?.message).toContain('5 different days since Apr 1');
-
-    // Priority 1: hasSentEmail overrides all
-    state = recordLocalSent(state, new Date(2026, 3, 5));
-    const callout1 = getRepeatCallout(state, 10);
-    expect(callout1?.tone).toBe('good');
-    expect(callout1?.message).toBe('Departure logged. Welcome to the other side.');
+    const callout1 = getRepeatCallout(state, 1);
+    expect(callout1?.message).toContain('5 different days since Apr 1');
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('resets hasSentEmail and sentTimestamp on refresh while keeping other local state', () => {
+  it('ignores legacy hasSentEmail and sentTimestamp fields in stored payloads', () => {
     const store = new Map<string, string>();
     const mockStorage = {
       getItem: (key: string) => store.get(key) ?? null,
@@ -98,15 +91,13 @@ describe('localStorage repeat-visit escalation & helpers', () => {
     vi.stubGlobal('window', { localStorage: mockStorage });
 
     const day1 = new Date(2026, 3, 1);
-    let state = recordLocalPress(createDefaultLocalState(day1), day1);
-    state = recordLocalSent(state, day1);
+    const state = recordLocalPress(createDefaultLocalState(day1), day1);
     saveLocalState(state);
 
     const saved = JSON.parse(store.get('quit_button_v1') ?? '{}') as Record<string, unknown>;
     expect('hasSentEmail' in saved).toBe(false);
     expect('sentTimestamp' in saved).toBe(false);
 
-    // Even if an older stored payload already contains hasSentEmail: true, refresh resets it
     store.set(
       'quit_button_v1',
       JSON.stringify({
@@ -116,9 +107,9 @@ describe('localStorage repeat-visit escalation & helpers', () => {
       }),
     );
 
-    const reloaded = loadLocalState(new Date(2026, 3, 2));
-    expect(reloaded.hasSentEmail).toBe(false);
-    expect(reloaded.sentTimestamp).toBeUndefined();
+    const reloaded = loadLocalState(new Date(2026, 3, 2)) as unknown as Record<string, unknown>;
+    expect('hasSentEmail' in reloaded).toBe(false);
+    expect('sentTimestamp' in reloaded).toBe(false);
     expect(reloaded.pressDays).toEqual(['2026-04-01']);
     expect(reloaded.totalLocalPresses).toBe(1);
   });

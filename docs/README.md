@@ -15,6 +15,7 @@
 | [03-resignation-templates-spec.md](./03-resignation-templates-spec.md) | 36-template matrix (`8 culprit tags + general × 4 spice levels`), structured inline fields, word-count guardrails, output actions, and 4:5 Share Card layout |
 | [04-architecture-and-backend-spec.md](./04-architecture-and-backend-spec.md) | Cloudflare Workers + `QuitHubDO` Durable Object (WebSocket Hibernation, SQLite 5-min rolling buckets, 20-event ring buffer), WS + HTTP fallback protocol, rate limits, directory layout |
 | [05-implementation-checklist.md](./05-implementation-checklist.md) | Day 1 & Day 2 build plan, verification matrix, and pre-launch checklist |
+| [06-network-design.md](./06-network-design.md) | Compact v2 wire protocol, Option A deferred client flush, adaptive dirty-only broadcast ticks, RAM-first DO + batched SQLite writes, 3s edge cache, hidden-tab auto-pause, and bundle splitting |
 | [reference/cockpit_locked_next_to_keyboard.html](./reference/cockpit_locked_next_to_keyboard.html) | Standalone interactive HTML/CSS/SVG visual reference matching the locked Stage 1 cockpit design |
 
 ---

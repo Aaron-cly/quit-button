@@ -1,72 +1,25 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   BUCKET_MS,
-  ENRICH_IP_MAX_IN_WINDOW,
-  ENRICH_IP_WINDOW_MS,
   MAX_PAYLOAD_BYTES,
-  PRESENCE_BROADCAST_COOLDOWN_MS,
-  PRESENCE_THRESHOLD,
-  PRESS_IP_MAX_IN_WINDOW,
-  PRESS_IP_WINDOW_MS,
-  PRESS_SOCKET_COOLDOWN_MS,
   PRUNE_AFTER_BUCKETS,
-  RECENT_EVENTS_LIMIT,
+  RECENT_EVENTS_STORED_LIMIT,
   ROLLING_WINDOW_BUCKETS,
-  SENT_IP_MAX_IN_WINDOW,
-  SENT_IP_WINDOW_MS,
-  SIGNAL_MERGE_WINDOW_MS,
-  SPIKE_COALESCE_MS,
-  SPIKE_MAX_TICKER_PER_SEC,
-  SPIKE_THRESHOLD_PER_SEC,
+  getAdaptiveTickMs,
 } from '../src/config';
 import {
-  type CulpritId,
-  type CulpritTally,
-  type InitStatePayload,
-  type ServerMessage,
+  HEARTBEAT_PING,
+  HEARTBEAT_PONG,
   type SignalMilestone,
   type SpecificCulpritId,
-  type SpiceLevel,
-  type TickerEvent,
-  isValidCulprit,
-  isValidMilestone,
-  isValidSpiceLevel,
+  encodeWireEvent,
+  parseInboundCulprit,
+  parseInboundMilestone,
 } from '../src/types/protocol';
+import { HubEngine, type SocketSignalState } from './hubState';
 
-interface SocketAttachment {
-  location: string;
+interface SocketAttachment extends SocketSignalState {
   ipHash: string;
-  lastPressAt: number;
-  lastEventId: string | null;
-  hasSent: boolean;
-}
-
-type StoredPressRow = {
-  seq: number;
-  id: string;
-  location: string;
-  culprit: string | null;
-  milestone: string | null;
-  bucket_id: number | null;
-  ts: number;
-};
-
-const MILESTONE_RANK: Record<SignalMilestone, number> = {
-  'desk-shattered': 1,
-  'button-broken': 2,
-};
-
-function mergeMilestone(
-  existing: SignalMilestone | null,
-  incoming: SignalMilestone | null,
-): SignalMilestone | null {
-  if (!existing) return incoming;
-  if (!incoming) return existing;
-  return MILESTONE_RANK[incoming] > MILESTONE_RANK[existing] ? incoming : existing;
-}
-
-function toActorKey(ipHash: string): string {
-  return ipHash.slice(0, 16);
 }
 
 const FALLBACK_LOCATIONS = [
@@ -194,24 +147,33 @@ async function readBoundedText(
   return { ok: true, text: new TextDecoder().decode(combined) };
 }
 
+function normalizeAttachment(raw: unknown): SocketAttachment {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<SocketAttachment>;
+  return {
+    location: typeof obj.location === 'string' ? obj.location : FALLBACK_LOCATIONS[0],
+    ipHash: typeof obj.ipHash === 'string' ? obj.ipHash : 'unknown',
+    lastPressAt: typeof obj.lastPressAt === 'number' ? obj.lastPressAt : 0,
+    lastEventId: typeof obj.lastEventId === 'string' ? obj.lastEventId : null,
+    lastCulprit: obj.lastCulprit ?? null,
+    lastCulpritBucketId:
+      typeof obj.lastCulpritBucketId === 'number' ? obj.lastCulpritBucketId : null,
+    lastMilestone: obj.lastMilestone ?? null,
+  };
+}
+
 export class QuitHubDO extends DurableObject {
   private readonly ephemeralSalt: string;
-  private readonly pressRateByIp = new Map<string, number[]>();
-  private readonly enrichRateByIp = new Map<string, number[]>();
-  private readonly sentRateByIp = new Map<string, number[]>();
-  private recentPressTimestamps: number[] = [];
-  private recentTickerBroadcasts: number[] = [];
-  private pendingCoalescedBroadcast = false;
-  private lastPresenceBroadcastCount: number | null = null;
-  private lastPresenceBroadcastAt = 0;
+  private readonly engine = new HubEngine();
+  private tickScheduled = false;
+  private scheduledAlarmAt = 0;
   private lastPruneBucket = 0;
 
   constructor(ctx: DurableObjectState, env: Record<string, unknown>) {
     super(ctx, env);
 
-    // Answer exact heartbeat pings at the edge without waking the DO from hibernation
+    // Answer 1-byte heartbeat pings at the edge without waking the DO from hibernation
     this.ctx.setWebSocketAutoResponse(
-      new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'),
+      new WebSocketRequestResponsePair(HEARTBEAT_PING, HEARTBEAT_PONG),
     );
 
     // Ephemeral per-instance salt held strictly in RAM (never persisted)
@@ -255,6 +217,7 @@ export class QuitHubDO extends DurableObject {
           ts INTEGER NOT NULL
         );
       `);
+
       // Backward-compatible schema migration for existing DO SQLite databases
       const existingColumns = new Set(
         [...sql.exec<{ name: string }>('PRAGMA table_info(recent_events)')].map((col) => col.name),
@@ -268,7 +231,81 @@ export class QuitHubDO extends DurableObject {
       if (!existingColumns.has('bucket_id')) {
         sql.exec('ALTER TABLE recent_events ADD COLUMN bucket_id INTEGER;');
       }
-      sql.exec(`INSERT OR IGNORE INTO meta (key, value) VALUES ('all_time_sent', 0);`);
+
+      // Hydrate RAM state once on DO wake/cold boot
+      const now = Date.now();
+      const currentBucket = Math.floor(now / BUCKET_MS);
+      const minBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
+
+      const pressBuckets = [
+        ...sql.exec<{ bucket_id: number; count: number }>(
+          'SELECT bucket_id, count FROM press_buckets WHERE bucket_id > ?',
+          minBucketExclusive,
+        ),
+      ].map((r) => ({ bucketId: Number(r.bucket_id), count: Number(r.count) }));
+
+      const culpritBuckets = [
+        ...sql.exec<{ bucket_id: number; culprit: string; count: number }>(
+          'SELECT bucket_id, culprit, count FROM culprit_buckets WHERE bucket_id > ? AND count > 0',
+          minBucketExclusive,
+        ),
+      ].map((r) => ({
+        bucketId: Number(r.bucket_id),
+        culprit: r.culprit,
+        count: Number(r.count),
+      }));
+
+      const recentEvents = [
+        ...sql.exec<{
+          id: string;
+          location: string;
+          culprit: string | null;
+          milestone: string | null;
+          actor_key: string | null;
+          bucket_id: number | null;
+          ts: number;
+        }>(
+          `SELECT id, location, culprit, milestone, actor_key, bucket_id, ts
+           FROM recent_events
+           WHERE kind = 'press'
+           ORDER BY seq DESC
+           LIMIT ?`,
+          RECENT_EVENTS_STORED_LIMIT,
+        ),
+      ].map((r) => ({
+        id: r.id,
+        location: r.location,
+        culprit: r.culprit,
+        milestone: r.milestone,
+        actorKey: r.actor_key,
+        bucketId: r.bucket_id !== null ? Number(r.bucket_id) : null,
+        ts: Number(r.ts),
+      }));
+
+      const metaRows = [...sql.exec<{ key: string; value: number }>('SELECT key, value FROM meta')];
+      let lastSignalAt: number | null = null;
+      let storedEventSeq: number | null = null;
+      for (const row of metaRows) {
+        if (row.key === 'last_signal_at') lastSignalAt = Number(row.value);
+        if (row.key === 'event_seq') storedEventSeq = Number(row.value);
+      }
+
+      const maxSeqRow = sql
+        .exec<{ max_seq: number | null }>('SELECT MAX(seq) AS max_seq FROM recent_events')
+        .one();
+      const maxSeq = Number(maxSeqRow?.max_seq ?? 0);
+      const eventSeq = Math.max(storedEventSeq ?? 0, maxSeq);
+
+      this.engine.hydrate(
+        {
+          pressBuckets,
+          culpritBuckets,
+          recentEvents,
+          lastSignalAt,
+          eventSeq,
+        },
+        now,
+      );
     });
   }
 
@@ -284,94 +321,8 @@ export class QuitHubDO extends DurableObject {
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  private getActiveUsers(): number | null {
-    const count = this.ctx.getWebSockets().length;
-    return count >= PRESENCE_THRESHOLD ? count : null;
-  }
-
-  private getRolling24hCount(now: number): number {
-    const currentBucket = Math.floor(now / BUCKET_MS);
-    const minBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
-    const cursor = this.ctx.storage.sql.exec<{ total: number }>(
-      'SELECT COALESCE(SUM(count), 0) AS total FROM press_buckets WHERE bucket_id > ?',
-      minBucketExclusive,
-    );
-    const row = cursor.one();
-    return Number(row?.total ?? 0);
-  }
-
-  private getTopCulprits24h(now: number): CulpritTally[] {
-    const currentBucket = Math.floor(now / BUCKET_MS);
-    const minBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
-    const rows = [
-      ...this.ctx.storage.sql.exec<{ culprit: string; total: number }>(
-        `SELECT culprit, COALESCE(SUM(count), 0) AS total
-         FROM culprit_buckets
-         WHERE bucket_id > ?
-         GROUP BY culprit
-         HAVING total > 0
-         ORDER BY total DESC, culprit ASC`,
-        minBucketExclusive,
-      ),
-    ];
-
-    const tallies: CulpritTally[] = [];
-    for (const row of rows) {
-      if (isValidCulprit(row.culprit) && row.culprit !== 'general') {
-        const count = Number(row.total);
-        if (count > 0) {
-          tallies.push({ culprit: row.culprit, count });
-        }
-      }
-    }
-    return tallies;
-  }
-
-  private getMetaValue(key: string): number | null {
-    const rows = [
-      ...this.ctx.storage.sql.exec<{ value: number }>('SELECT value FROM meta WHERE key = ?', key),
-    ];
-    if (rows.length === 0) return null;
-    return Number(rows[0].value);
-  }
-
-  private getRecentEvents(): TickerEvent[] {
-    const rows = [
-      ...this.ctx.storage.sql.exec<{
-        id: string;
-        kind: string;
-        location: string;
-        culprit: string | null;
-        milestone: string | null;
-        spice: number | null;
-        ts: number;
-      }>(
-        'SELECT id, kind, location, culprit, milestone, spice, ts FROM recent_events ORDER BY seq DESC LIMIT ?',
-        RECENT_EVENTS_LIMIT,
-      ),
-    ];
-
-    return rows.map((row) => ({
-      id: row.id,
-      kind: row.kind === 'sent' ? 'sent' : 'press',
-      location: row.location,
-      culprit: isValidCulprit(row.culprit) && row.culprit !== 'general' ? row.culprit : null,
-      milestone: isValidMilestone(row.milestone) ? row.milestone : undefined,
-      spice: row.spice !== null && isValidSpiceLevel(row.spice) ? row.spice : undefined,
-      ts: Number(row.ts),
-    }));
-  }
-
-  private getInitSnapshot(now = Date.now()): InitStatePayload {
-    return {
-      type: 'init',
-      wantToQuit24h: this.getRolling24hCount(now),
-      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-      activeUsers: this.getActiveUsers(),
-      lastSignalAt: this.getMetaValue('last_signal_at'),
-      recentEvents: this.getRecentEvents(),
-      topCulprits: this.getTopCulprits24h(now),
-    };
+  private getActiveUsers(): number {
+    return this.ctx.getWebSockets().length;
   }
 
   private maybePruneBuckets(currentBucket: number): void {
@@ -382,153 +333,102 @@ export class QuitHubDO extends DurableObject {
     this.ctx.storage.sql.exec('DELETE FROM culprit_buckets WHERE bucket_id < ?', cutoffBucket);
   }
 
-  private checkAndRecordIpWindow(
-    map: Map<string, number[]>,
-    ipHash: string,
-    now: number,
-    windowMs: number,
-    maxInWindow: number,
-  ): boolean {
-    const cutoff = now - windowMs;
-    const prev = map.get(ipHash);
-    const active = prev ? prev.filter((ts) => ts > cutoff) : [];
+  private flushSqlBatch(): void {
+    const batch = this.engine.drainSqlFlushBatch();
+    if (!batch) return;
 
-    if (active.length >= maxInWindow) {
-      map.set(ipHash, active);
-      return false;
-    }
-
-    active.push(now);
-    map.set(ipHash, active);
-
-    // Opportunistic RAM eviction when map grows
-    if (map.size > 4096) {
-      for (const [key, timestamps] of map) {
-        const fresh = timestamps.filter((ts) => ts > cutoff);
-        if (fresh.length === 0) map.delete(key);
-        else map.set(key, fresh);
+    const sql = this.ctx.storage.sql;
+    this.ctx.storage.transactionSync(() => {
+      for (const row of batch.pressBuckets) {
+        if (row.count > 0) {
+          sql.exec(
+            `INSERT INTO press_buckets (bucket_id, count) VALUES (?, ?)
+             ON CONFLICT(bucket_id) DO UPDATE SET count = excluded.count`,
+            row.bucketId,
+            row.count,
+          );
+        } else {
+          sql.exec('DELETE FROM press_buckets WHERE bucket_id = ?', row.bucketId);
+        }
       }
-    }
 
-    return true;
+      for (const row of batch.culpritBuckets) {
+        if (row.count > 0) {
+          sql.exec(
+            `INSERT INTO culprit_buckets (bucket_id, culprit, count) VALUES (?, ?, ?)
+             ON CONFLICT(bucket_id, culprit) DO UPDATE SET count = excluded.count`,
+            row.bucketId,
+            row.culprit,
+            row.count,
+          );
+        } else {
+          sql.exec(
+            'DELETE FROM culprit_buckets WHERE bucket_id = ? AND culprit = ?',
+            row.bucketId,
+            row.culprit,
+          );
+        }
+      }
+
+      if (batch.updateLastSignalAt && batch.lastSignalAt !== null) {
+        sql.exec(
+          `INSERT INTO meta (key, value) VALUES ('last_signal_at', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          batch.lastSignalAt,
+        );
+      }
+
+      if (batch.eventSeq !== null) {
+        sql.exec(
+          `INSERT INTO meta (key, value) VALUES ('event_seq', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          batch.eventSeq,
+        );
+      }
+
+      if (batch.recentEvents !== null) {
+        sql.exec('DELETE FROM recent_events');
+        // Insert oldest-to-newest so ORDER BY seq DESC restores newest-first
+        for (let i = batch.recentEvents.length - 1; i >= 0; i--) {
+          const item = batch.recentEvents[i];
+          sql.exec(
+            `INSERT INTO recent_events (id, kind, location, culprit, milestone, actor_key, bucket_id, spice, ts)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+            item.event.id,
+            item.event.kind,
+            item.event.location,
+            item.event.culprit,
+            item.event.milestone ?? null,
+            item.actorKey,
+            item.bucketId,
+            item.event.ts,
+          );
+        }
+      }
+    });
   }
 
-  private insertRecentEvent(
-    event: TickerEvent,
-    actorKey: string | null = null,
-    bucketId: number | null = null,
-  ): void {
-    this.ctx.storage.sql.exec(
-      'INSERT INTO recent_events (id, kind, location, culprit, milestone, actor_key, bucket_id, spice, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      event.id,
-      event.kind,
-      event.location,
-      event.culprit,
-      event.milestone ?? null,
-      actorKey,
-      bucketId,
-      event.spice ?? null,
-      event.ts,
-    );
-    this.ctx.storage.sql.exec(
-      `DELETE FROM recent_events
-       WHERE seq NOT IN (
-         SELECT seq FROM recent_events ORDER BY seq DESC LIMIT ?
-       )`,
-      RECENT_EVENTS_LIMIT,
-    );
-  }
+  private async scheduleTick(now = Date.now()): Promise<void> {
+    const activeUsers = this.getActiveUsers();
+    const delayMs = activeUsers > 0 ? getAdaptiveTickMs(activeUsers) : 500;
+    const target = now + delayMs;
 
-  private findRecentPressRowForActor(
-    actorKey: string,
-    now: number,
-    preferredEventId?: string | null,
-  ): StoredPressRow | null {
-    const minTs = now - SIGNAL_MERGE_WINDOW_MS;
-    if (preferredEventId) {
-      const preferredRows = [
-        ...this.ctx.storage.sql.exec<StoredPressRow>(
-          `SELECT seq, id, location, culprit, milestone, bucket_id, ts
-           FROM recent_events
-           WHERE id = ? AND kind = 'press' AND actor_key = ? AND ts >= ?
-           ORDER BY seq DESC LIMIT 1`,
-          preferredEventId,
-          actorKey,
-          minTs,
-        ),
-      ];
-      if (preferredRows.length > 0) return preferredRows[0];
+    if (this.tickScheduled && this.scheduledAlarmAt > 0 && this.scheduledAlarmAt <= target) {
+      return;
     }
 
-    const rows = [
-      ...this.ctx.storage.sql.exec<StoredPressRow>(
-        `SELECT seq, id, location, culprit, milestone, bucket_id, ts
-         FROM recent_events
-         WHERE kind = 'press' AND actor_key = ? AND ts >= ?
-         ORDER BY seq DESC LIMIT 1`,
-        actorKey,
-        minTs,
-      ),
-    ];
-    return rows.length > 0 ? rows[0] : null;
+    this.tickScheduled = true;
+    const existingAlarm = await this.ctx.storage.getAlarm();
+    if (existingAlarm !== null && existingAlarm <= target) {
+      this.scheduledAlarmAt = existingAlarm;
+      return;
+    }
+    this.scheduledAlarmAt = target;
+    await this.ctx.storage.setAlarm(target);
   }
 
-  private promoteRecentEvent(
-    existingSeq: number,
-    event: TickerEvent,
-    actorKey: string,
-    bucketId: number,
-  ): void {
-    this.ctx.storage.sql.exec('DELETE FROM recent_events WHERE seq = ?', existingSeq);
-    this.insertRecentEvent(event, actorKey, bucketId);
-  }
-
-  private applyCulpritVote(
-    prevCulprit: SpecificCulpritId | null,
-    prevBucketId: number | null,
-    nextCulprit: SpecificCulpritId | null,
-    currentBucket: number,
-  ): number {
-    if (!nextCulprit) {
-      return prevBucketId ?? currentBucket;
-    }
-    if (prevCulprit === nextCulprit) {
-      return prevBucketId ?? currentBucket;
-    }
-
-    if (prevCulprit && prevBucketId !== null) {
-      this.ctx.storage.sql.exec(
-        `UPDATE culprit_buckets SET count = MAX(0, count - 1)
-         WHERE bucket_id = ? AND culprit = ?`,
-        prevBucketId,
-        prevCulprit,
-      );
-      this.ctx.storage.sql.exec(
-        `DELETE FROM culprit_buckets
-         WHERE bucket_id = ? AND culprit = ? AND count <= 0`,
-        prevBucketId,
-        prevCulprit,
-      );
-    }
-
-    const minActiveBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
-    const targetBucket =
-      prevCulprit && prevBucketId !== null && prevBucketId > minActiveBucketExclusive
-        ? prevBucketId
-        : currentBucket;
-
-    this.ctx.storage.sql.exec(
-      `INSERT INTO culprit_buckets (bucket_id, culprit, count) VALUES (?, ?, 1)
-       ON CONFLICT(bucket_id, culprit) DO UPDATE SET count = count + 1`,
-      targetBucket,
-      nextCulprit,
-    );
-    return targetBucket;
-  }
-
-  private broadcast(message: ServerMessage): void {
-    const serialized = JSON.stringify(message);
-    for (const ws of this.ctx.getWebSockets()) {
+  private broadcastSerialized(serialized: string, sockets: readonly WebSocket[]): void {
+    for (const ws of sockets) {
       try {
         ws.send(serialized);
       } catch {
@@ -541,354 +441,34 @@ export class QuitHubDO extends DurableObject {
     }
   }
 
-  private async maybeBroadcastPresence(now = Date.now()): Promise<void> {
-    const activeUsers = this.getActiveUsers();
-    if (activeUsers === this.lastPresenceBroadcastCount) return;
-
-    const elapsed = now - this.lastPresenceBroadcastAt;
-    if (this.lastPresenceBroadcastAt > 0 && elapsed < PRESENCE_BROADCAST_COOLDOWN_MS) {
-      await this.scheduleCoalescedBroadcast(now, PRESENCE_BROADCAST_COOLDOWN_MS - elapsed);
-      return;
+  private parseCulpritAndMilestone(parsed: Record<string, unknown>): {
+    ok: boolean;
+    culprit: SpecificCulpritId | null;
+    milestone: SignalMilestone | null;
+    error?: string;
+  } {
+    const rawCulprit = parsed.c !== undefined ? parsed.c : parsed.culprit;
+    const culpritCheck = parseInboundCulprit(rawCulprit);
+    if (!culpritCheck.ok) {
+      return { ok: false, culprit: null, milestone: null, error: 'Invalid culprit' };
     }
 
-    this.lastPresenceBroadcastCount = activeUsers;
-    this.lastPresenceBroadcastAt = now;
-
-    this.broadcast({
-      type: 'presence',
-      activeUsers,
-      wantToQuit24h: this.getRolling24hCount(now),
-      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-      lastSignalAt: this.getMetaValue('last_signal_at'),
-      topCulprits: this.getTopCulprits24h(now),
-    });
-  }
-
-  private async scheduleCoalescedBroadcast(now: number, delayMs = SPIKE_COALESCE_MS): Promise<void> {
-    const target = now + Math.max(50, delayMs);
-    if (this.pendingCoalescedBroadcast) {
-      const existingAlarm = await this.ctx.storage.getAlarm();
-      if (existingAlarm !== null && existingAlarm <= target) {
-        return;
-      }
-      await this.ctx.storage.setAlarm(target);
-      return;
-    }
-    this.pendingCoalescedBroadcast = true;
-    const existingAlarm = await this.ctx.storage.getAlarm();
-    if (existingAlarm === null || existingAlarm > target) {
-      await this.ctx.storage.setAlarm(target);
-    }
-  }
-
-  private async recordPress(
-    location: string,
-    culprit: CulpritId | null,
-    ipHash: string,
-    ws?: WebSocket,
-    attachment?: SocketAttachment,
-  ): Promise<{ accepted: boolean; event?: TickerEvent }> {
-    const now = Date.now();
-
-    if (ws && attachment) {
-      if (now - attachment.lastPressAt < PRESS_SOCKET_COOLDOWN_MS) {
-        return { accepted: false };
-      }
+    const rawMilestone = parsed.m !== undefined ? parsed.m : parsed.milestone;
+    const milestoneCheck = parseInboundMilestone(rawMilestone);
+    if (!milestoneCheck.ok) {
+      return { ok: false, culprit: null, milestone: null, error: 'Invalid milestone' };
     }
 
-    if (
-      !this.checkAndRecordIpWindow(
-        this.pressRateByIp,
-        ipHash,
-        now,
-        PRESS_IP_WINDOW_MS,
-        PRESS_IP_MAX_IN_WINDOW,
-      )
-    ) {
-      return { accepted: false };
-    }
-
-    if (ws && attachment) {
-      attachment.lastPressAt = now;
-      ws.serializeAttachment(attachment);
-    }
-
-    const currentBucket = Math.floor(now / BUCKET_MS);
-    this.ctx.storage.sql.exec(
-      `INSERT INTO press_buckets (bucket_id, count) VALUES (?, 1)
-       ON CONFLICT(bucket_id) DO UPDATE SET count = count + 1`,
-      currentBucket,
-    );
-    this.ctx.storage.sql.exec(
-      `INSERT INTO meta (key, value) VALUES ('last_signal_at', ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      now,
-    );
-    this.maybePruneBuckets(currentBucket);
-
-    const actorKey = toActorKey(ipHash);
-    const incomingCulprit: SpecificCulpritId | null =
-      culprit && culprit !== 'general' ? culprit : null;
-    const existingRow = this.findRecentPressRowForActor(
-      actorKey,
-      now,
-      attachment?.lastEventId ?? null,
-    );
-
-    let event: TickerEvent;
-    if (existingRow) {
-      const prevCulprit: SpecificCulpritId | null =
-        isValidCulprit(existingRow.culprit) && existingRow.culprit !== 'general'
-          ? existingRow.culprit
-          : null;
-      const prevMilestone: SignalMilestone | null = isValidMilestone(existingRow.milestone)
-        ? existingRow.milestone
-        : null;
-      const prevBucketId =
-        existingRow.bucket_id !== null ? Number(existingRow.bucket_id) : null;
-      const mergedCulprit = incomingCulprit ?? prevCulprit;
-      const voteBucket = this.applyCulpritVote(
-        prevCulprit,
-        prevBucketId,
-        mergedCulprit,
-        currentBucket,
-      );
-
-      event = {
-        id: existingRow.id,
-        kind: 'press',
-        location,
-        culprit: mergedCulprit,
-        milestone: prevMilestone ?? undefined,
-        ts: now,
-      };
-      this.promoteRecentEvent(Number(existingRow.seq), event, actorKey, voteBucket);
-    } else {
-      const voteBucket = this.applyCulpritVote(null, null, incomingCulprit, currentBucket);
-      event = {
-        id: crypto.randomUUID(),
-        kind: 'press',
-        location,
-        culprit: incomingCulprit,
-        ts: now,
-      };
-      this.insertRecentEvent(event, actorKey, voteBucket);
-    }
-
-    if (ws && attachment) {
-      attachment.lastEventId = event.id;
-      ws.serializeAttachment(attachment);
-    }
-
-    // Viral spike coalescing (> 10 presses/sec)
-    const oneSecAgo = now - 1000;
-    this.recentPressTimestamps = this.recentPressTimestamps.filter((ts) => ts > oneSecAgo);
-    this.recentPressTimestamps.push(now);
-
-    const inSpike = this.recentPressTimestamps.length > SPIKE_THRESHOLD_PER_SEC;
-    if (inSpike) {
-      this.recentTickerBroadcasts = this.recentTickerBroadcasts.filter((ts) => ts > oneSecAgo);
-      if (this.recentTickerBroadcasts.length < SPIKE_MAX_TICKER_PER_SEC) {
-        this.recentTickerBroadcasts.push(now);
-        this.broadcast({
-          type: 'event',
-          event,
-          wantToQuit24h: this.getRolling24hCount(now),
-          actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-          activeUsers: this.getActiveUsers(),
-          lastSignalAt: now,
-          topCulprits: this.getTopCulprits24h(now),
-        });
-      } else {
-        await this.scheduleCoalescedBroadcast(now);
-      }
-    } else {
-      this.broadcast({
-        type: 'event',
-        event,
-        wantToQuit24h: this.getRolling24hCount(now),
-        actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-        activeUsers: this.getActiveUsers(),
-        lastSignalAt: now,
-        topCulprits: this.getTopCulprits24h(now),
-      });
-    }
-
-    return { accepted: true, event };
-  }
-
-  private recordEnrich(
-    culprit: CulpritId | null,
-    milestone: SignalMilestone | null,
-    ipHash: string,
-    attachment?: SocketAttachment,
-  ): { accepted: boolean; event?: TickerEvent } {
-    const incomingCulprit: SpecificCulpritId | null =
-      culprit && culprit !== 'general' ? culprit : null;
-    if (!incomingCulprit && !milestone) {
-      return { accepted: false };
-    }
-
-    const now = Date.now();
-    if (
-      !this.checkAndRecordIpWindow(
-        this.enrichRateByIp,
-        ipHash,
-        now,
-        ENRICH_IP_WINDOW_MS,
-        ENRICH_IP_MAX_IN_WINDOW,
-      )
-    ) {
-      return { accepted: false };
-    }
-
-    const actorKey = toActorKey(ipHash);
-    const existingRow = this.findRecentPressRowForActor(
-      actorKey,
-      now,
-      attachment?.lastEventId ?? null,
-    );
-    if (!existingRow) {
-      return { accepted: false };
-    }
-
-    const prevCulprit: SpecificCulpritId | null =
-      isValidCulprit(existingRow.culprit) && existingRow.culprit !== 'general'
-        ? existingRow.culprit
-        : null;
-    const prevMilestone: SignalMilestone | null = isValidMilestone(existingRow.milestone)
-      ? existingRow.milestone
-      : null;
-
-    const nextCulprit = incomingCulprit ?? prevCulprit;
-    const nextMilestone = mergeMilestone(prevMilestone, milestone);
-
-    if (nextCulprit === prevCulprit && nextMilestone === prevMilestone) {
-      return { accepted: false };
-    }
-
-    const currentBucket = Math.floor(now / BUCKET_MS);
-    const prevBucketId = existingRow.bucket_id !== null ? Number(existingRow.bucket_id) : null;
-    const voteBucket = this.applyCulpritVote(prevCulprit, prevBucketId, nextCulprit, currentBucket);
-    this.maybePruneBuckets(currentBucket);
-
-    this.ctx.storage.sql.exec(
-      `INSERT INTO meta (key, value) VALUES ('last_signal_at', ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      now,
-    );
-
-    const event: TickerEvent = {
-      id: existingRow.id,
-      kind: 'press',
-      location: existingRow.location,
-      culprit: nextCulprit,
-      milestone: nextMilestone ?? undefined,
-      ts: now,
+    return {
+      ok: true,
+      culprit: culpritCheck.value,
+      milestone: milestoneCheck.value,
     };
-    this.promoteRecentEvent(Number(existingRow.seq), event, actorKey, voteBucket);
-
-    this.broadcast({
-      type: 'event',
-      event,
-      wantToQuit24h: this.getRolling24hCount(now),
-      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-      activeUsers: this.getActiveUsers(),
-      lastSignalAt: now,
-      topCulprits: this.getTopCulprits24h(now),
-    });
-
-    return { accepted: true, event };
-  }
-
-  private recordSent(
-    location: string,
-    culprit: CulpritId | null,
-    spice: SpiceLevel,
-    ipHash: string,
-    ws?: WebSocket,
-    attachment?: SocketAttachment,
-  ): { accepted: boolean; event?: TickerEvent } {
-    const now = Date.now();
-
-    if (ws && attachment && attachment.hasSent) {
-      return { accepted: false };
-    }
-
-    if (
-      !this.checkAndRecordIpWindow(
-        this.sentRateByIp,
-        ipHash,
-        now,
-        SENT_IP_WINDOW_MS,
-        SENT_IP_MAX_IN_WINDOW,
-      )
-    ) {
-      return { accepted: false };
-    }
-
-    if (ws && attachment) {
-      attachment.hasSent = true;
-      ws.serializeAttachment(attachment);
-    }
-
-    this.ctx.storage.sql.exec(
-      `INSERT INTO meta (key, value) VALUES ('all_time_sent', 1)
-       ON CONFLICT(key) DO UPDATE SET value = value + 1`,
-    );
-    this.ctx.storage.sql.exec(
-      `INSERT INTO meta (key, value) VALUES ('last_signal_at', ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      now,
-    );
-
-    const event: TickerEvent = {
-      id: crypto.randomUUID(),
-      kind: 'sent',
-      location,
-      culprit,
-      spice,
-      ts: now,
-    };
-    this.insertRecentEvent(event);
-
-    this.broadcast({
-      type: 'event',
-      event,
-      wantToQuit24h: this.getRolling24hCount(now),
-      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-      activeUsers: this.getActiveUsers(),
-      lastSignalAt: now,
-      topCulprits: this.getTopCulprits24h(now),
-    });
-
-    return { accepted: true, event };
-  }
-
-  private validateCulpritField(raw: unknown): { ok: true; value: CulpritId | null } | { ok: false } {
-    if (raw === null || raw === undefined) {
-      return { ok: true, value: null };
-    }
-    if (isValidCulprit(raw)) {
-      return { ok: true, value: raw === 'general' ? null : raw };
-    }
-    return { ok: false };
-  }
-
-  private validateMilestoneField(
-    raw: unknown,
-  ): { ok: true; value: SignalMilestone | null } | { ok: false } {
-    if (raw === null || raw === undefined) {
-      return { ok: true, value: null };
-    }
-    if (isValidMilestone(raw)) {
-      return { ok: true, value: raw };
-    }
-    return { ok: false };
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    const now = Date.now();
 
     // WebSocket Upgrade
     if (url.pathname === '/ws') {
@@ -909,32 +489,38 @@ export class QuitHubDO extends DurableObject {
         ipHash,
         lastPressAt: 0,
         lastEventId: null,
-        hasSent: false,
+        lastCulprit: null,
+        lastCulpritBucketId: null,
+        lastMilestone: null,
       };
       server.serializeAttachment(attachment);
 
-      const snapshot = this.getInitSnapshot();
+      const activeUsers = this.getActiveUsers();
+      const snapshot = this.engine.getWireInit(activeUsers, now);
       try {
         server.send(JSON.stringify(snapshot));
       } catch {
         // Ignore immediate close
       }
 
-      await this.maybeBroadcastPresence();
+      if (activeUsers === 1 && !this.engine.hasDirtySqlWrites()) {
+        // Sole connected socket just got the full init snapshot — no follow-up tick needed
+        this.engine.syncBroadcastBaseline(activeUsers);
+      } else if (activeUsers > 1) {
+        await this.scheduleTick(now);
+      }
 
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    // HTTP Fallback: GET /api/state
+    // HTTP Fallback: GET /api/state (edge-cached in worker/index.ts for 3s)
     if (url.pathname === '/api/state' && request.method === 'GET') {
-      return jsonResponse(this.getInitSnapshot());
+      return jsonResponse(this.engine.getWireInit(this.getActiveUsers(), now));
     }
 
-    // HTTP Fallback: POST /api/press, POST /api/enrich & POST /api/sent
+    // HTTP Fallback & sendBeacon: POST /api/press & POST /api/enrich
     if (
-      (url.pathname === '/api/press' ||
-        url.pathname === '/api/enrich' ||
-        url.pathname === '/api/sent') &&
+      (url.pathname === '/api/press' || url.pathname === '/api/enrich') &&
       request.method === 'POST'
     ) {
       const bodyResult = await readBoundedText(request, MAX_PAYLOAD_BYTES);
@@ -954,48 +540,47 @@ export class QuitHubDO extends DurableObject {
         return jsonResponse({ error: 'Invalid JSON payload' }, 400);
       }
 
-      const culpritCheck = this.validateCulpritField(parsed.culprit);
-      if (!culpritCheck.ok) {
-        return jsonResponse({ error: 'Invalid culprit' }, 400);
+      const fields = this.parseCulpritAndMilestone(parsed);
+      if (!fields.ok) {
+        return jsonResponse({ error: fields.error ?? 'Invalid payload' }, 400);
       }
 
       const ipHash = await this.hashIp(request);
       const location = extractLocation(request, ipHash);
 
       if (url.pathname === '/api/press') {
-        const result = await this.recordPress(location, culpritCheck.value, ipHash);
-        return jsonResponse({
-          ok: true,
-          accepted: result.accepted,
-          event: result.event ?? null,
-          state: this.getInitSnapshot(),
+        const result = this.engine.recordPress({
+          location,
+          culprit: fields.culprit,
+          milestone: fields.milestone,
+          ipHash,
+          now,
         });
-      }
-
-      if (url.pathname === '/api/enrich') {
-        const milestoneCheck = this.validateMilestoneField(parsed.milestone);
-        if (!milestoneCheck.ok) {
-          return jsonResponse({ error: 'Invalid milestone' }, 400);
+        if (result.accepted) {
+          await this.scheduleTick(now);
         }
-        const result = this.recordEnrich(culpritCheck.value, milestoneCheck.value, ipHash);
         return jsonResponse({
           ok: true,
           accepted: result.accepted,
-          event: result.event ?? null,
-          state: this.getInitSnapshot(),
+          e: result.event ? encodeWireEvent(result.event, now, false) : null,
+          s: this.engine.getWireInit(this.getActiveUsers(), now),
         });
       }
 
-      if (!isValidSpiceLevel(parsed.spice)) {
-        return jsonResponse({ error: 'Invalid spice level' }, 400);
+      const result = this.engine.recordEnrich({
+        culprit: fields.culprit,
+        milestone: fields.milestone,
+        ipHash,
+        now,
+      });
+      if (result.accepted) {
+        await this.scheduleTick(now);
       }
-
-      const result = this.recordSent(location, culpritCheck.value, parsed.spice, ipHash);
       return jsonResponse({
         ok: true,
         accepted: result.accepted,
-        event: result.event ?? null,
-        state: this.getInitSnapshot(),
+        e: result.event ? encodeWireEvent(result.event, now, false) : null,
+        s: this.engine.getWireInit(this.getActiveUsers(), now),
       });
     }
 
@@ -1004,6 +589,14 @@ export class QuitHubDO extends DurableObject {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== 'string') return;
+    if (message === HEARTBEAT_PING) {
+      try {
+        ws.send(HEARTBEAT_PONG);
+      } catch {
+        // Ignore closed socket
+      }
+      return;
+    }
     if (encoder.encode(message).byteLength > MAX_PAYLOAD_BYTES) return;
 
     let parsed: Record<string, unknown>;
@@ -1017,55 +610,58 @@ export class QuitHubDO extends DurableObject {
 
     if (parsed.type === 'ping') {
       try {
-        ws.send(JSON.stringify({ type: 'pong' }));
+        ws.send('{"type":"pong"}');
       } catch {
         // Ignore closed socket
       }
       return;
     }
 
-    const attachment = (ws.deserializeAttachment() as SocketAttachment | null) ?? {
-      location: FALLBACK_LOCATIONS[0],
-      ipHash: 'unknown',
-      lastPressAt: 0,
-      lastEventId: null,
-      hasSent: false,
-    };
+    const isPress = parsed.t === 'p' || parsed.type === 'press';
+    const isEnrich = parsed.t === 'e' || parsed.type === 'enrich';
+    if (!isPress && !isEnrich) return;
 
-    if (parsed.type === 'press') {
-      const culpritCheck = this.validateCulpritField(parsed.culprit);
-      if (!culpritCheck.ok) return;
-      await this.recordPress(
-        attachment.location,
-        culpritCheck.value,
-        attachment.ipHash,
-        ws,
-        attachment,
-      );
+    const fields = this.parseCulpritAndMilestone(parsed);
+    if (!fields.ok) return;
+
+    const now = Date.now();
+    const attachment = normalizeAttachment(ws.deserializeAttachment());
+
+    if (isPress) {
+      const result = this.engine.recordPress({
+        location: attachment.location,
+        culprit: fields.culprit,
+        milestone: fields.milestone,
+        ipHash: attachment.ipHash,
+        now,
+        socketState: attachment,
+      });
+      if (result.accepted && result.actorRecord) {
+        attachment.lastPressAt = now;
+        attachment.lastEventId = result.actorRecord.eventId;
+        attachment.lastCulprit = result.actorRecord.culprit;
+        attachment.lastCulpritBucketId = result.actorRecord.culpritBucketId;
+        attachment.lastMilestone = result.actorRecord.milestone;
+        ws.serializeAttachment(attachment);
+        await this.scheduleTick(now);
+      }
       return;
     }
 
-    if (parsed.type === 'enrich') {
-      const culpritCheck = this.validateCulpritField(parsed.culprit);
-      if (!culpritCheck.ok) return;
-      const milestoneCheck = this.validateMilestoneField(parsed.milestone);
-      if (!milestoneCheck.ok) return;
-      this.recordEnrich(culpritCheck.value, milestoneCheck.value, attachment.ipHash, attachment);
-      return;
-    }
-
-    if (parsed.type === 'sent') {
-      const culpritCheck = this.validateCulpritField(parsed.culprit);
-      if (!culpritCheck.ok) return;
-      if (!isValidSpiceLevel(parsed.spice)) return;
-      this.recordSent(
-        attachment.location,
-        culpritCheck.value,
-        parsed.spice,
-        attachment.ipHash,
-        ws,
-        attachment,
-      );
+    const result = this.engine.recordEnrich({
+      culprit: fields.culprit,
+      milestone: fields.milestone,
+      ipHash: attachment.ipHash,
+      now,
+      socketState: attachment,
+    });
+    if (result.accepted && result.actorRecord) {
+      attachment.lastEventId = result.actorRecord.eventId;
+      attachment.lastCulprit = result.actorRecord.culprit;
+      attachment.lastCulpritBucketId = result.actorRecord.culpritBucketId;
+      attachment.lastMilestone = result.actorRecord.milestone;
+      ws.serializeAttachment(attachment);
+      await this.scheduleTick(now);
     }
   }
 
@@ -1075,7 +671,9 @@ export class QuitHubDO extends DurableObject {
     } catch {
       // Already closed
     }
-    await this.maybeBroadcastPresence();
+    if (this.getActiveUsers() > 0 || this.engine.hasDirtySqlWrites()) {
+      await this.scheduleTick();
+    }
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -1084,28 +682,25 @@ export class QuitHubDO extends DurableObject {
     } catch {
       // Already closed
     }
-    await this.maybeBroadcastPresence();
+    if (this.getActiveUsers() > 0 || this.engine.hasDirtySqlWrites()) {
+      await this.scheduleTick();
+    }
   }
 
   async alarm(): Promise<void> {
+    this.tickScheduled = false;
+    this.scheduledAlarmAt = 0;
+
     const now = Date.now();
+    this.flushSqlBatch();
     this.maybePruneBuckets(Math.floor(now / BUCKET_MS));
-    this.pendingCoalescedBroadcast = false;
 
     const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) return;
 
-    const activeUsers = this.getActiveUsers();
-    this.lastPresenceBroadcastCount = activeUsers;
-    this.lastPresenceBroadcastAt = now;
+    const delta = this.engine.buildTickDelta(sockets.length, now);
+    if (!delta) return;
 
-    this.broadcast({
-      type: 'presence',
-      activeUsers,
-      wantToQuit24h: this.getRolling24hCount(now),
-      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
-      lastSignalAt: this.getMetaValue('last_signal_at'),
-      topCulprits: this.getTopCulprits24h(now),
-    });
+    this.broadcastSerialized(JSON.stringify(delta), sockets);
   }
 }

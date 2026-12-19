@@ -1,16 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SITE_URL } from '../config';
 import { CULPRITS, getCulpritLabel } from '../data/culprits';
-import { SPICE_META, type RenderedLetter } from '../data/templates';
-import {
-  copyCardBlobToClipboard,
-  downloadCardBlob,
-  renderShareCardAsset,
-  shareCardBlob,
-} from '../lib/shareCard';
+import { SPICE_META, renderLetter } from '../data/templates';
 import { soundEngine } from '../lib/sound';
 import type { CulpritId, SpiceLevel } from '../types/protocol';
-import { HoldConfirmButton } from './HoldConfirmButton';
 import { SpiceDial } from './SpiceDial';
 
 interface ResignationDrawerProps {
@@ -28,10 +21,7 @@ interface ResignationDrawerProps {
   onChangeBossName: (value: string) => void;
   onChangeYourName: (value: string) => void;
   onChangeLastDay: (value: string) => void;
-  letter: RenderedLetter;
   wantToQuit24h: number;
-  hasSentEmail: boolean;
-  onConfirmSent: () => void;
   autoEscalatedAt40?: boolean;
   suppressPeek?: boolean;
 }
@@ -51,10 +41,7 @@ export function ResignationDrawer({
   onChangeBossName,
   onChangeYourName,
   onChangeLastDay,
-  letter,
   wantToQuit24h,
-  hasSentEmail,
-  onConfirmSent,
   autoEscalatedAt40 = false,
   suppressPeek = false,
 }: ResignationDrawerProps) {
@@ -68,6 +55,18 @@ export function ResignationDrawer({
   const copyTimerRef = useRef<number | null>(null);
   const copyImgTimerRef = useRef<number | null>(null);
   const shareFeedbackTimerRef = useRef<number | null>(null);
+
+  const letter = useMemo(
+    () =>
+      renderLetter({
+        culprit,
+        spice,
+        bossName,
+        yourName,
+        lastDay,
+      }),
+    [culprit, spice, bossName, yourName, lastDay],
+  );
 
   const meta = SPICE_META[spice];
   const culpritLabel = getCulpritLabel(culprit);
@@ -92,19 +91,23 @@ export function ResignationDrawer({
     }
     let cancelled = false;
 
-    void renderShareCardAsset({
-      spice,
-      bossName: letter.bossName,
-      yourName: letter.yourName,
-      subject: letter.subject,
-      body: letter.body,
-      culpritLabel,
-      wantToQuit24h,
-    }).then((asset) => {
-      if (cancelled || !asset) return;
-      setCardBlob(asset.blob);
-      setCardPreviewUrl(asset.dataUrl);
-    });
+    void import('../lib/shareCard')
+      .then(({ renderShareCardAsset }) =>
+        renderShareCardAsset({
+          spice,
+          bossName: letter.bossName,
+          yourName: letter.yourName,
+          subject: letter.subject,
+          body: letter.body,
+          culpritLabel,
+          wantToQuit24h,
+        }),
+      )
+      .then((asset) => {
+        if (cancelled || !asset) return;
+        setCardBlob(asset.blob);
+        setCardPreviewUrl(asset.dataUrl);
+      });
 
     return () => {
       cancelled = true;
@@ -173,6 +176,7 @@ export function ResignationDrawer({
   const handleShareCard = async () => {
     if (!cardBlob) return;
     soundEngine.playCopyClick();
+    const { shareCardBlob } = await import('../lib/shareCard');
     const outcome = await shareCardBlob(cardBlob, {
       filename: cardFilename,
       title: 'The Quit Button',
@@ -192,6 +196,7 @@ export function ResignationDrawer({
   const handleCopyCardImage = async () => {
     if (!cardBlob) return;
     soundEngine.playCopyClick();
+    const { copyCardBlobToClipboard } = await import('../lib/shareCard');
     const outcome = await copyCardBlobToClipboard(cardBlob);
     if (outcome === 'copied') {
       setCopiedImage(true);
@@ -206,8 +211,10 @@ export function ResignationDrawer({
   const handleDownloadCard = () => {
     if (!cardBlob) return;
     soundEngine.playCopyClick();
-    downloadCardBlob(cardBlob, cardFilename);
-    showCardFeedback('Saved PNG ✓');
+    void import('../lib/shareCard').then(({ downloadCardBlob }) => {
+      downloadCardBlob(cardBlob, cardFilename);
+      showCardFeedback('Saved PNG ✓');
+    });
   };
 
   const showPeek = fired && !drawerOpen && !suppressPeek;
@@ -317,25 +324,8 @@ export function ResignationDrawer({
         </div>
 
         <div className="p-4 sm:p-6 max-w-2xl w-full mx-auto space-y-4 flex-1">
-          {/* Ejection Confirmed Banner */}
-          {hasSentEmail && (
-            <div
-              id="ejection-banner"
-              role="status"
-              className="p-3 border font-ed-mono text-xs"
-              style={{
-                backgroundColor: 'rgba(52, 211, 153, 0.14)',
-                borderColor: 'var(--cp-green)',
-                color: 'var(--cp-green)',
-                borderRadius: 'var(--cp-radius)',
-              }}
-            >
-              ✓ EJECTION CONFIRMED // GODSPEED. LOGGED TO GLOBAL BOARD.
-            </div>
-          )}
-
           {/* Auto-Escalated at 40x Impacts Banner */}
-          {!hasSentEmail && autoEscalatedAt40 && (
+          {autoEscalatedAt40 && (
             <div
               id="auto-escalated-banner"
               role="status"
@@ -543,9 +533,6 @@ export function ResignationDrawer({
               4:5 CARD ↗
             </button>
           </div>
-
-          {/* Hold 1.5s · I Actually Sent It */}
-          <HoldConfirmButton hasSentEmail={hasSentEmail} onConfirm={onConfirmSent} />
         </div>
       </div>
 

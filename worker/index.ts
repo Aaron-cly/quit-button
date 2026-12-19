@@ -1,4 +1,4 @@
-import { SITE_URL } from '../src/config';
+import { API_STATE_EDGE_CACHE_SECONDS, SITE_URL } from '../src/config';
 import { QuitHubDO } from './quitHub';
 
 export { QuitHubDO };
@@ -39,15 +39,14 @@ function isOriginAllowed(request: Request, requestUrl: URL): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     const isRealtimeRoute =
       url.pathname === '/ws' ||
       url.pathname === '/api/state' ||
       url.pathname === '/api/press' ||
-      url.pathname === '/api/enrich' ||
-      url.pathname === '/api/sent';
+      url.pathname === '/api/enrich';
 
     if (isRealtimeRoute) {
       const requiresOriginCheck =
@@ -59,6 +58,46 @@ export default {
           status: 403,
           headers: { 'Content-Type': 'application/json; charset=utf-8' },
         });
+      }
+
+      // Edge-cache GET /api/state for 3s per Cloudflare PoP to shield the DO from HTTP fallback floods
+      if (url.pathname === '/api/state' && request.method === 'GET') {
+        const cache = typeof caches !== 'undefined' ? caches.default : null;
+        const cacheKey = new Request(new URL('/api/state', url.origin).toString(), {
+          method: 'GET',
+        });
+
+        if (cache) {
+          const cached = await cache.match(cacheKey);
+          if (cached) {
+            return cached;
+          }
+        }
+
+        const id = env.QUIT_HUB.idFromName('global');
+        const stub = env.QUIT_HUB.get(id);
+        const upstream = await stub.fetch(request);
+
+        if (!upstream.ok) {
+          return upstream;
+        }
+
+        const headers = new Headers(upstream.headers);
+        headers.set(
+          'Cache-Control',
+          `public, max-age=0, s-maxage=${API_STATE_EDGE_CACHE_SECONDS}`,
+        );
+        const cacheable = new Response(upstream.body, {
+          status: upstream.status,
+          statusText: upstream.statusText,
+          headers,
+        });
+
+        if (cache) {
+          ctx.waitUntil(cache.put(cacheKey, cacheable.clone()));
+        }
+
+        return cacheable;
       }
 
       const id = env.QUIT_HUB.idFromName('global');

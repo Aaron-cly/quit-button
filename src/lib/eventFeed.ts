@@ -3,17 +3,15 @@ import type {
   CulpritTally,
   SignalMilestone,
   SpecificCulpritId,
-  SpiceLevel,
   TickerEvent,
 } from '../types/protocol';
 
 export interface FeedRow {
   key: string;
-  kind: 'press' | 'sent';
+  kind: 'press';
   location: string;
   culprit: SpecificCulpritId | null;
   milestone: SignalMilestone | null;
-  spice?: SpiceLevel;
   ts: number;
   count: number;
   live: boolean;
@@ -45,22 +43,7 @@ export function buildFeedRows(events: readonly TickerEvent[], maxRows = 3): Feed
   const rows: Array<FeedRow & { locationKey: string }> = [];
 
   for (const ev of events) {
-    if (ev.kind === 'sent') {
-      if (rows.length >= maxRows) break;
-      const culprit: SpecificCulpritId | null =
-        ev.culprit && ev.culprit !== 'general' ? ev.culprit : null;
-      rows.push({
-        key: ev.id,
-        kind: 'sent',
-        location: ev.location,
-        locationKey: ev.location.trim().toLowerCase(),
-        culprit,
-        milestone: null,
-        spice: ev.spice,
-        ts: ev.ts,
-        count: 1,
-        live: Boolean(ev.live),
-      });
+    if (ev.kind !== 'press') {
       continue;
     }
 

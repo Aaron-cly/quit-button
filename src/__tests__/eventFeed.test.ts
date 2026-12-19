@@ -101,18 +101,16 @@ describe('buildFeedRows', () => {
     expect(rows.every((r) => r.count === 1)).toBe(true);
   });
 
-  it('never collapses confirmed sent events', () => {
-    const events: TickerEvent[] = [
-      { id: 's1', kind: 'sent', location: 'London', culprit: 'no-raise', spice: 2, ts: 3000 },
-      { id: 's2', kind: 'sent', location: 'London', culprit: 'no-raise', spice: 2, ts: 2000 },
+  it('ignores non-press legacy events when building feed rows', () => {
+    const events = [
+      { id: 's1', kind: 'sent', location: 'London', culprit: 'no-raise', ts: 3000 },
       makePress('p1', 'London', 1000),
-    ];
+    ] as unknown as TickerEvent[];
 
     const rows = buildFeedRows(events, 3);
-    expect(rows).toHaveLength(3);
-    expect(rows[0].kind).toBe('sent');
-    expect(rows[1].kind).toBe('sent');
-    expect(rows[2].kind).toBe('press');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key).toBe('p1');
+    expect(rows[0].kind).toBe('press');
   });
 });
 

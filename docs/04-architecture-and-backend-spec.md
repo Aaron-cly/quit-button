@@ -1,6 +1,7 @@
 # 04 — System Architecture & Backend Specification
 
-> **Parent Index:** [README.md](./README.md)
+> **Parent Index:** [README.md](./README.md)  
+> **Network & Bandwidth Design (v2):** See [06-network-design.md](./06-network-design.md) for the current compact wire protocol (`t: 'i'` / `t: 'd'`, 1-byte `'p'` heartbeats), Option A deferred client flush, adaptive dirty-only broadcast ticks, RAM-first `HubEngine` + batched SQLite flushes, 3s edge caching on `GET /api/state`, and lazy bundle splitting.
 
 ---
 
