@@ -34,7 +34,7 @@ import {
   recordLocalSent,
   saveLocalState,
 } from './lib/storage';
-import type { CulpritId, SpiceLevel } from './types/protocol';
+import type { CulpritId, SignalMilestone, SpiceLevel } from './types/protocol';
 
 const INITIAL_REALTIME: RealtimeState = {
   wantToQuit24h: 0,
@@ -42,6 +42,7 @@ const INITIAL_REALTIME: RealtimeState = {
   activeUsers: null,
   lastSignalAt: null,
   recentEvents: [],
+  topCulprits: [],
   connected: false,
   transport: 'connecting',
 };
@@ -84,6 +85,8 @@ export function App() {
 
   const realtimeClientRef = useRef<RealtimeClient | null>(null);
   const lastGlobalPressAtRef = useRef<number>(0);
+  const hasGlobalPressRef = useRef<boolean>(false);
+  const deskShatterEnrichedRef = useRef<boolean>(false);
   const sessionImpactsRef = useRef<number>(0);
   const firstImpactAtRef = useRef<number | null>(null);
   const reasonModalTriggeredRef = useRef<boolean>(false);
@@ -286,8 +289,13 @@ export function App() {
 
     soundEngine.playSlam(nextDeskHits, SHATTER_HITS);
     setDeskHits(nextDeskHits);
+    let milestoneToEnrich: SignalMilestone | null = null;
     if (nextDeskHits === SHATTER_HITS) {
       setDesksDestroyed((count) => count + 1);
+      if (!deskShatterEnrichedRef.current) {
+        deskShatterEnrichedRef.current = true;
+        milestoneToEnrich = 'desk-shattered';
+      }
     }
     setImpactSeq((seq) => seq + 1);
     setSessionImpacts(nextSessionImpacts);
@@ -363,6 +371,7 @@ export function App() {
       setSpice(4);
       setAutoEscalatedAt40(true);
       setButtonBroken(true);
+      milestoneToEnrich = 'button-broken';
 
       const prefersReducedMotion =
         typeof window !== 'undefined' &&
@@ -446,8 +455,13 @@ export function App() {
 
     if (now - lastGlobalPressAtRef.current >= PRESS_SOCKET_COOLDOWN_MS) {
       lastGlobalPressAtRef.current = now;
+      hasGlobalPressRef.current = true;
       setOptimisticQuitDelta((d) => d + 1);
       void realtimeClientRef.current?.sendPress(culprit);
+    }
+
+    if (milestoneToEnrich && hasGlobalPressRef.current) {
+      void realtimeClientRef.current?.sendEnrich({ milestone: milestoneToEnrich });
     }
   }, [clearAllPings, culprit, fired]);
 
@@ -494,6 +508,9 @@ export function App() {
   const handleSelectCulprit = useCallback((next: CulpritId | null) => {
     soundEngine.playChipToggle(next !== null);
     setCulprit(next);
+    if (next !== null && hasGlobalPressRef.current) {
+      void realtimeClientRef.current?.sendEnrich({ culprit: next });
+    }
   }, []);
 
   const handleChangeSpice = useCallback((next: SpiceLevel) => {
@@ -605,13 +622,15 @@ export function App() {
                 onResetDesk={handleResetDesk}
               />
 
-              {/* BLOCK C: Unboxed Two-Counter Irony + Quiet Live Signal Log */}
+              {/* BLOCK C: Unboxed Two-Counter Irony + Top Reasons + Live Dispatch Log */}
               <EditorialTelemetry
                 wantToQuit24h={displayedQuit24h}
                 actuallySentAllTime={displayedSentAllTime}
                 activeUsers={realtime.activeUsers}
                 lastSignalAt={realtime.lastSignalAt}
                 recentEvents={realtime.recentEvents}
+                topCulprits={realtime.topCulprits}
+                selectedCulprit={culprit}
               />
             </section>
           </div>

@@ -51,7 +51,7 @@ stateDiagram-v2
 Asymmetric 2-column hero (`1.02fr` left editorial wall / `1.06fr` right overhead desk stage):
 1. **Top Utility Hairline Bar:** Left metadata (`v1.0 · Zero sign-up · Real-time solidarity`); right `SFX: ON / MUTED` button.
 2. **Left Column — Block A (Story):** Display serif headline (`The Quit Button`) + collision-free ticking `4:47` analog wall clock on the right + concise 2-line editorial lede + conditional `RepeatCallout` banner.
-3. **Left Column — Block C (Telemetry):** Unboxed two-counter irony (`Want to quit in the last 24h` vs. `Actually sent the email`) + hairline divider + honest presence indicator + 3-line quiet event log.
+3. **Left Column — Block C (Telemetry):** Unboxed two-counter irony (`Want to quit in the last 24h` vs. `Actually sent the email`) + compact `Top reasons · 24h` meter bar (hidden on cold start) + hairline divider + honest presence indicator + 3-row deduplicated live dispatch log.
 4. **Right Column — Block B (Overhead Desk & Button C):** Spans both rows (`grid-row: 1 / span 2`). Houses the `460:420` **Next to Keyboard (Overhead Desk)** scene with Button C seated directly on the desk mat and the compact floating desk status pill below it.
 5. **Section 2 — Under-Desk Culprit Console:** Full-width darker/contrasting under-desk band containing the optional 8 hairline culprit chips (`What pushed you over the edge?`) + live selected tag readout.
 
@@ -69,13 +69,16 @@ Single-column vertical stack:
 
 - **Counter #1 (`Want to quit in the last 24h`):** Rolling 24-hour total computed from 288 × 5-minute buckets (eliminates UTC midnight cliff).
 - **Counter #2 (`Actually sent the email`):** All-time cumulative integer incremented only via verified 1.5s hold events (1 per device).
+- **Top Reasons (Rolling 24h):** Derived strictly from persisted `culprit_buckets` (at most 1 culprit vote per accepted press; switching culprits within an active signal shifts the existing vote rather than double-counting). Displays the top 3 non-zero culprits with rounded share percentages against all tagged presses, highlighting the visitor's active culprit in `--accent`. Hidden when empty (quiet 1-line hint when `wantToQuit24h > 0`).
 - **Presence Threshold (Enforced Server-Side):**
   - `activeUsers >= 15`: pulsing green dot + `[N] people staring at the button right now`.
   - `activeUsers < 15`: steady teal dot + `Last signal [Xm ago] · Recent log` (or `Last signal just now · Live log`). Server sends `activeUsers: null` so real low-concurrency counts are never exposed in frames or UI.
-- **Event Log (3 visible rows from 20-event server ring buffer):**
-  - Historical press: `Someone in London pressed — "Pointless meeting" · 2m ago`
-  - Live WebSocket press: highlighted vermilion left border (`Just now`)
-  - Confirmed ejection: emerald left border & text — `Ejection confirmed · Austin · Level 2 (19m ago)`
+- **Deduplicated Live Dispatch Log (3 visible rows from 20-event server ring buffer):**
+  - Two-layer deduplication: server-side in-place upsert for repeated presses / culprit updates / desk milestones (`desk-shattered` at 10×, `button-broken` at 40×) from the same RAM-salted ephemeral `actor_key` within 15 minutes; client-side consecutive same-city collapsing for matching `(culprit, milestone)` `'press'` rows.
+  - Bare press (single / grouped): `**Hong Kong** · Hit the button · Just now` / `**Hong Kong** · 4 presses · Just now`
+  - Culprit press: `**Tokyo** · "Micromanager" · 2m ago`
+  - Desk milestone (enriched in place via `enrich`): `**Hong Kong** · Shattered the desk — "Pointless meeting" · 1m ago` / `**Austin** · Broke the button (40×) — "RTO mandate" · 4m ago`
+  - Live WebSocket press/enrichment: highlighted vermilion left border; historical milestones use teal; confirmed ejections stay distinct and never collapse (`**London** · Ejection confirmed · Lvl 2 · 19m ago` in emerald).
 
 ---
 

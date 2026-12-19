@@ -11,6 +11,10 @@ export const PRESS_SOCKET_COOLDOWN_MS = 60_000; // 1 global press per 60s per WS
 export const PRESS_IP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export const PRESS_IP_MAX_IN_WINDOW = 5; // max 5 presses per 10 min per ipHash
 
+export const SIGNAL_MERGE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes in-place upsert window
+export const ENRICH_IP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+export const ENRICH_IP_MAX_IN_WINDOW = 10; // max 10 enrichment updates per 10 min per ipHash
+
 export const SENT_IP_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const SENT_IP_MAX_IN_WINDOW = 2; // max 2 sent confirmations per 24h per ipHash
 

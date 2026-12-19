@@ -1,6 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   BUCKET_MS,
+  ENRICH_IP_MAX_IN_WINDOW,
+  ENRICH_IP_WINDOW_MS,
   MAX_PAYLOAD_BYTES,
   PRESENCE_BROADCAST_COOLDOWN_MS,
   PRESENCE_THRESHOLD,
@@ -12,17 +14,22 @@ import {
   ROLLING_WINDOW_BUCKETS,
   SENT_IP_MAX_IN_WINDOW,
   SENT_IP_WINDOW_MS,
+  SIGNAL_MERGE_WINDOW_MS,
   SPIKE_COALESCE_MS,
   SPIKE_MAX_TICKER_PER_SEC,
   SPIKE_THRESHOLD_PER_SEC,
 } from '../src/config';
 import {
   type CulpritId,
+  type CulpritTally,
   type InitStatePayload,
   type ServerMessage,
+  type SignalMilestone,
+  type SpecificCulpritId,
   type SpiceLevel,
   type TickerEvent,
   isValidCulprit,
+  isValidMilestone,
   isValidSpiceLevel,
 } from '../src/types/protocol';
 
@@ -30,7 +37,36 @@ interface SocketAttachment {
   location: string;
   ipHash: string;
   lastPressAt: number;
+  lastEventId: string | null;
   hasSent: boolean;
+}
+
+type StoredPressRow = {
+  seq: number;
+  id: string;
+  location: string;
+  culprit: string | null;
+  milestone: string | null;
+  bucket_id: number | null;
+  ts: number;
+};
+
+const MILESTONE_RANK: Record<SignalMilestone, number> = {
+  'desk-shattered': 1,
+  'button-broken': 2,
+};
+
+function mergeMilestone(
+  existing: SignalMilestone | null,
+  incoming: SignalMilestone | null,
+): SignalMilestone | null {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+  return MILESTONE_RANK[incoming] > MILESTONE_RANK[existing] ? incoming : existing;
+}
+
+function toActorKey(ipHash: string): string {
+  return ipHash.slice(0, 16);
 }
 
 const FALLBACK_LOCATIONS = [
@@ -161,6 +197,7 @@ async function readBoundedText(
 export class QuitHubDO extends DurableObject {
   private readonly ephemeralSalt: string;
   private readonly pressRateByIp = new Map<string, number[]>();
+  private readonly enrichRateByIp = new Map<string, number[]>();
   private readonly sentRateByIp = new Map<string, number[]>();
   private recentPressTimestamps: number[] = [];
   private recentTickerBroadcasts: number[] = [];
@@ -191,6 +228,14 @@ export class QuitHubDO extends DurableObject {
         );
       `);
       sql.exec(`
+        CREATE TABLE IF NOT EXISTS culprit_buckets (
+          bucket_id INTEGER NOT NULL,
+          culprit TEXT NOT NULL,
+          count INTEGER NOT NULL,
+          PRIMARY KEY (bucket_id, culprit)
+        );
+      `);
+      sql.exec(`
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value INTEGER NOT NULL
@@ -203,10 +248,26 @@ export class QuitHubDO extends DurableObject {
           kind TEXT NOT NULL,
           location TEXT NOT NULL,
           culprit TEXT,
+          milestone TEXT,
+          actor_key TEXT,
+          bucket_id INTEGER,
           spice INTEGER,
           ts INTEGER NOT NULL
         );
       `);
+      // Backward-compatible schema migration for existing DO SQLite databases
+      const existingColumns = new Set(
+        [...sql.exec<{ name: string }>('PRAGMA table_info(recent_events)')].map((col) => col.name),
+      );
+      if (!existingColumns.has('milestone')) {
+        sql.exec('ALTER TABLE recent_events ADD COLUMN milestone TEXT;');
+      }
+      if (!existingColumns.has('actor_key')) {
+        sql.exec('ALTER TABLE recent_events ADD COLUMN actor_key TEXT;');
+      }
+      if (!existingColumns.has('bucket_id')) {
+        sql.exec('ALTER TABLE recent_events ADD COLUMN bucket_id INTEGER;');
+      }
       sql.exec(`INSERT OR IGNORE INTO meta (key, value) VALUES ('all_time_sent', 0);`);
     });
   }
@@ -239,6 +300,33 @@ export class QuitHubDO extends DurableObject {
     return Number(row?.total ?? 0);
   }
 
+  private getTopCulprits24h(now: number): CulpritTally[] {
+    const currentBucket = Math.floor(now / BUCKET_MS);
+    const minBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
+    const rows = [
+      ...this.ctx.storage.sql.exec<{ culprit: string; total: number }>(
+        `SELECT culprit, COALESCE(SUM(count), 0) AS total
+         FROM culprit_buckets
+         WHERE bucket_id > ?
+         GROUP BY culprit
+         HAVING total > 0
+         ORDER BY total DESC, culprit ASC`,
+        minBucketExclusive,
+      ),
+    ];
+
+    const tallies: CulpritTally[] = [];
+    for (const row of rows) {
+      if (isValidCulprit(row.culprit) && row.culprit !== 'general') {
+        const count = Number(row.total);
+        if (count > 0) {
+          tallies.push({ culprit: row.culprit, count });
+        }
+      }
+    }
+    return tallies;
+  }
+
   private getMetaValue(key: string): number | null {
     const rows = [
       ...this.ctx.storage.sql.exec<{ value: number }>('SELECT value FROM meta WHERE key = ?', key),
@@ -254,10 +342,11 @@ export class QuitHubDO extends DurableObject {
         kind: string;
         location: string;
         culprit: string | null;
+        milestone: string | null;
         spice: number | null;
         ts: number;
       }>(
-        'SELECT id, kind, location, culprit, spice, ts FROM recent_events ORDER BY seq DESC LIMIT ?',
+        'SELECT id, kind, location, culprit, milestone, spice, ts FROM recent_events ORDER BY seq DESC LIMIT ?',
         RECENT_EVENTS_LIMIT,
       ),
     ];
@@ -267,6 +356,7 @@ export class QuitHubDO extends DurableObject {
       kind: row.kind === 'sent' ? 'sent' : 'press',
       location: row.location,
       culprit: isValidCulprit(row.culprit) && row.culprit !== 'general' ? row.culprit : null,
+      milestone: isValidMilestone(row.milestone) ? row.milestone : undefined,
       spice: row.spice !== null && isValidSpiceLevel(row.spice) ? row.spice : undefined,
       ts: Number(row.ts),
     }));
@@ -280,16 +370,16 @@ export class QuitHubDO extends DurableObject {
       activeUsers: this.getActiveUsers(),
       lastSignalAt: this.getMetaValue('last_signal_at'),
       recentEvents: this.getRecentEvents(),
+      topCulprits: this.getTopCulprits24h(now),
     };
   }
 
   private maybePruneBuckets(currentBucket: number): void {
     if (currentBucket <= this.lastPruneBucket) return;
     this.lastPruneBucket = currentBucket;
-    this.ctx.storage.sql.exec(
-      'DELETE FROM press_buckets WHERE bucket_id < ?',
-      currentBucket - PRUNE_AFTER_BUCKETS,
-    );
+    const cutoffBucket = currentBucket - PRUNE_AFTER_BUCKETS;
+    this.ctx.storage.sql.exec('DELETE FROM press_buckets WHERE bucket_id < ?', cutoffBucket);
+    this.ctx.storage.sql.exec('DELETE FROM culprit_buckets WHERE bucket_id < ?', cutoffBucket);
   }
 
   private checkAndRecordIpWindow(
@@ -323,13 +413,20 @@ export class QuitHubDO extends DurableObject {
     return true;
   }
 
-  private insertRecentEvent(event: TickerEvent): void {
+  private insertRecentEvent(
+    event: TickerEvent,
+    actorKey: string | null = null,
+    bucketId: number | null = null,
+  ): void {
     this.ctx.storage.sql.exec(
-      'INSERT INTO recent_events (id, kind, location, culprit, spice, ts) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO recent_events (id, kind, location, culprit, milestone, actor_key, bucket_id, spice, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       event.id,
       event.kind,
       event.location,
       event.culprit,
+      event.milestone ?? null,
+      actorKey,
+      bucketId,
       event.spice ?? null,
       event.ts,
     );
@@ -340,6 +437,93 @@ export class QuitHubDO extends DurableObject {
        )`,
       RECENT_EVENTS_LIMIT,
     );
+  }
+
+  private findRecentPressRowForActor(
+    actorKey: string,
+    now: number,
+    preferredEventId?: string | null,
+  ): StoredPressRow | null {
+    const minTs = now - SIGNAL_MERGE_WINDOW_MS;
+    if (preferredEventId) {
+      const preferredRows = [
+        ...this.ctx.storage.sql.exec<StoredPressRow>(
+          `SELECT seq, id, location, culprit, milestone, bucket_id, ts
+           FROM recent_events
+           WHERE id = ? AND kind = 'press' AND actor_key = ? AND ts >= ?
+           ORDER BY seq DESC LIMIT 1`,
+          preferredEventId,
+          actorKey,
+          minTs,
+        ),
+      ];
+      if (preferredRows.length > 0) return preferredRows[0];
+    }
+
+    const rows = [
+      ...this.ctx.storage.sql.exec<StoredPressRow>(
+        `SELECT seq, id, location, culprit, milestone, bucket_id, ts
+         FROM recent_events
+         WHERE kind = 'press' AND actor_key = ? AND ts >= ?
+         ORDER BY seq DESC LIMIT 1`,
+        actorKey,
+        minTs,
+      ),
+    ];
+    return rows.length > 0 ? rows[0] : null;
+  }
+
+  private promoteRecentEvent(
+    existingSeq: number,
+    event: TickerEvent,
+    actorKey: string,
+    bucketId: number,
+  ): void {
+    this.ctx.storage.sql.exec('DELETE FROM recent_events WHERE seq = ?', existingSeq);
+    this.insertRecentEvent(event, actorKey, bucketId);
+  }
+
+  private applyCulpritVote(
+    prevCulprit: SpecificCulpritId | null,
+    prevBucketId: number | null,
+    nextCulprit: SpecificCulpritId | null,
+    currentBucket: number,
+  ): number {
+    if (!nextCulprit) {
+      return prevBucketId ?? currentBucket;
+    }
+    if (prevCulprit === nextCulprit) {
+      return prevBucketId ?? currentBucket;
+    }
+
+    if (prevCulprit && prevBucketId !== null) {
+      this.ctx.storage.sql.exec(
+        `UPDATE culprit_buckets SET count = MAX(0, count - 1)
+         WHERE bucket_id = ? AND culprit = ?`,
+        prevBucketId,
+        prevCulprit,
+      );
+      this.ctx.storage.sql.exec(
+        `DELETE FROM culprit_buckets
+         WHERE bucket_id = ? AND culprit = ? AND count <= 0`,
+        prevBucketId,
+        prevCulprit,
+      );
+    }
+
+    const minActiveBucketExclusive = currentBucket - ROLLING_WINDOW_BUCKETS;
+    const targetBucket =
+      prevCulprit && prevBucketId !== null && prevBucketId > minActiveBucketExclusive
+        ? prevBucketId
+        : currentBucket;
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO culprit_buckets (bucket_id, culprit, count) VALUES (?, ?, 1)
+       ON CONFLICT(bucket_id, culprit) DO UPDATE SET count = count + 1`,
+      targetBucket,
+      nextCulprit,
+    );
+    return targetBucket;
   }
 
   private broadcast(message: ServerMessage): void {
@@ -376,6 +560,7 @@ export class QuitHubDO extends DurableObject {
       wantToQuit24h: this.getRolling24hCount(now),
       actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
       lastSignalAt: this.getMetaValue('last_signal_at'),
+      topCulprits: this.getTopCulprits24h(now),
     });
   }
 
@@ -441,14 +626,59 @@ export class QuitHubDO extends DurableObject {
     );
     this.maybePruneBuckets(currentBucket);
 
-    const event: TickerEvent = {
-      id: crypto.randomUUID(),
-      kind: 'press',
-      location,
-      culprit,
-      ts: now,
-    };
-    this.insertRecentEvent(event);
+    const actorKey = toActorKey(ipHash);
+    const incomingCulprit: SpecificCulpritId | null =
+      culprit && culprit !== 'general' ? culprit : null;
+    const existingRow = this.findRecentPressRowForActor(
+      actorKey,
+      now,
+      attachment?.lastEventId ?? null,
+    );
+
+    let event: TickerEvent;
+    if (existingRow) {
+      const prevCulprit: SpecificCulpritId | null =
+        isValidCulprit(existingRow.culprit) && existingRow.culprit !== 'general'
+          ? existingRow.culprit
+          : null;
+      const prevMilestone: SignalMilestone | null = isValidMilestone(existingRow.milestone)
+        ? existingRow.milestone
+        : null;
+      const prevBucketId =
+        existingRow.bucket_id !== null ? Number(existingRow.bucket_id) : null;
+      const mergedCulprit = incomingCulprit ?? prevCulprit;
+      const voteBucket = this.applyCulpritVote(
+        prevCulprit,
+        prevBucketId,
+        mergedCulprit,
+        currentBucket,
+      );
+
+      event = {
+        id: existingRow.id,
+        kind: 'press',
+        location,
+        culprit: mergedCulprit,
+        milestone: prevMilestone ?? undefined,
+        ts: now,
+      };
+      this.promoteRecentEvent(Number(existingRow.seq), event, actorKey, voteBucket);
+    } else {
+      const voteBucket = this.applyCulpritVote(null, null, incomingCulprit, currentBucket);
+      event = {
+        id: crypto.randomUUID(),
+        kind: 'press',
+        location,
+        culprit: incomingCulprit,
+        ts: now,
+      };
+      this.insertRecentEvent(event, actorKey, voteBucket);
+    }
+
+    if (ws && attachment) {
+      attachment.lastEventId = event.id;
+      ws.serializeAttachment(attachment);
+    }
 
     // Viral spike coalescing (> 10 presses/sec)
     const oneSecAgo = now - 1000;
@@ -467,6 +697,7 @@ export class QuitHubDO extends DurableObject {
           actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
           activeUsers: this.getActiveUsers(),
           lastSignalAt: now,
+          topCulprits: this.getTopCulprits24h(now),
         });
       } else {
         await this.scheduleCoalescedBroadcast(now);
@@ -479,8 +710,93 @@ export class QuitHubDO extends DurableObject {
         actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
         activeUsers: this.getActiveUsers(),
         lastSignalAt: now,
+        topCulprits: this.getTopCulprits24h(now),
       });
     }
+
+    return { accepted: true, event };
+  }
+
+  private recordEnrich(
+    culprit: CulpritId | null,
+    milestone: SignalMilestone | null,
+    ipHash: string,
+    attachment?: SocketAttachment,
+  ): { accepted: boolean; event?: TickerEvent } {
+    const incomingCulprit: SpecificCulpritId | null =
+      culprit && culprit !== 'general' ? culprit : null;
+    if (!incomingCulprit && !milestone) {
+      return { accepted: false };
+    }
+
+    const now = Date.now();
+    if (
+      !this.checkAndRecordIpWindow(
+        this.enrichRateByIp,
+        ipHash,
+        now,
+        ENRICH_IP_WINDOW_MS,
+        ENRICH_IP_MAX_IN_WINDOW,
+      )
+    ) {
+      return { accepted: false };
+    }
+
+    const actorKey = toActorKey(ipHash);
+    const existingRow = this.findRecentPressRowForActor(
+      actorKey,
+      now,
+      attachment?.lastEventId ?? null,
+    );
+    if (!existingRow) {
+      return { accepted: false };
+    }
+
+    const prevCulprit: SpecificCulpritId | null =
+      isValidCulprit(existingRow.culprit) && existingRow.culprit !== 'general'
+        ? existingRow.culprit
+        : null;
+    const prevMilestone: SignalMilestone | null = isValidMilestone(existingRow.milestone)
+      ? existingRow.milestone
+      : null;
+
+    const nextCulprit = incomingCulprit ?? prevCulprit;
+    const nextMilestone = mergeMilestone(prevMilestone, milestone);
+
+    if (nextCulprit === prevCulprit && nextMilestone === prevMilestone) {
+      return { accepted: false };
+    }
+
+    const currentBucket = Math.floor(now / BUCKET_MS);
+    const prevBucketId = existingRow.bucket_id !== null ? Number(existingRow.bucket_id) : null;
+    const voteBucket = this.applyCulpritVote(prevCulprit, prevBucketId, nextCulprit, currentBucket);
+    this.maybePruneBuckets(currentBucket);
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO meta (key, value) VALUES ('last_signal_at', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      now,
+    );
+
+    const event: TickerEvent = {
+      id: existingRow.id,
+      kind: 'press',
+      location: existingRow.location,
+      culprit: nextCulprit,
+      milestone: nextMilestone ?? undefined,
+      ts: now,
+    };
+    this.promoteRecentEvent(Number(existingRow.seq), event, actorKey, voteBucket);
+
+    this.broadcast({
+      type: 'event',
+      event,
+      wantToQuit24h: this.getRolling24hCount(now),
+      actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
+      activeUsers: this.getActiveUsers(),
+      lastSignalAt: now,
+      topCulprits: this.getTopCulprits24h(now),
+    });
 
     return { accepted: true, event };
   }
@@ -543,6 +859,7 @@ export class QuitHubDO extends DurableObject {
       actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
       activeUsers: this.getActiveUsers(),
       lastSignalAt: now,
+      topCulprits: this.getTopCulprits24h(now),
     });
 
     return { accepted: true, event };
@@ -554,6 +871,18 @@ export class QuitHubDO extends DurableObject {
     }
     if (isValidCulprit(raw)) {
       return { ok: true, value: raw === 'general' ? null : raw };
+    }
+    return { ok: false };
+  }
+
+  private validateMilestoneField(
+    raw: unknown,
+  ): { ok: true; value: SignalMilestone | null } | { ok: false } {
+    if (raw === null || raw === undefined) {
+      return { ok: true, value: null };
+    }
+    if (isValidMilestone(raw)) {
+      return { ok: true, value: raw };
     }
     return { ok: false };
   }
@@ -579,6 +908,7 @@ export class QuitHubDO extends DurableObject {
         location,
         ipHash,
         lastPressAt: 0,
+        lastEventId: null,
         hasSent: false,
       };
       server.serializeAttachment(attachment);
@@ -600,9 +930,11 @@ export class QuitHubDO extends DurableObject {
       return jsonResponse(this.getInitSnapshot());
     }
 
-    // HTTP Fallback: POST /api/press & POST /api/sent
+    // HTTP Fallback: POST /api/press, POST /api/enrich & POST /api/sent
     if (
-      (url.pathname === '/api/press' || url.pathname === '/api/sent') &&
+      (url.pathname === '/api/press' ||
+        url.pathname === '/api/enrich' ||
+        url.pathname === '/api/sent') &&
       request.method === 'POST'
     ) {
       const bodyResult = await readBoundedText(request, MAX_PAYLOAD_BYTES);
@@ -632,6 +964,20 @@ export class QuitHubDO extends DurableObject {
 
       if (url.pathname === '/api/press') {
         const result = await this.recordPress(location, culpritCheck.value, ipHash);
+        return jsonResponse({
+          ok: true,
+          accepted: result.accepted,
+          event: result.event ?? null,
+          state: this.getInitSnapshot(),
+        });
+      }
+
+      if (url.pathname === '/api/enrich') {
+        const milestoneCheck = this.validateMilestoneField(parsed.milestone);
+        if (!milestoneCheck.ok) {
+          return jsonResponse({ error: 'Invalid milestone' }, 400);
+        }
+        const result = this.recordEnrich(culpritCheck.value, milestoneCheck.value, ipHash);
         return jsonResponse({
           ok: true,
           accepted: result.accepted,
@@ -682,6 +1028,7 @@ export class QuitHubDO extends DurableObject {
       location: FALLBACK_LOCATIONS[0],
       ipHash: 'unknown',
       lastPressAt: 0,
+      lastEventId: null,
       hasSent: false,
     };
 
@@ -695,6 +1042,15 @@ export class QuitHubDO extends DurableObject {
         ws,
         attachment,
       );
+      return;
+    }
+
+    if (parsed.type === 'enrich') {
+      const culpritCheck = this.validateCulpritField(parsed.culprit);
+      if (!culpritCheck.ok) return;
+      const milestoneCheck = this.validateMilestoneField(parsed.milestone);
+      if (!milestoneCheck.ok) return;
+      this.recordEnrich(culpritCheck.value, milestoneCheck.value, attachment.ipHash, attachment);
       return;
     }
 
@@ -749,6 +1105,7 @@ export class QuitHubDO extends DurableObject {
       wantToQuit24h: this.getRolling24hCount(now),
       actuallySentAllTime: this.getMetaValue('all_time_sent') ?? 0,
       lastSignalAt: this.getMetaValue('last_signal_at'),
+      topCulprits: this.getTopCulprits24h(now),
     });
   }
 }

@@ -1,8 +1,10 @@
 import type {
   ClientMessage,
   CulpritId,
+  CulpritTally,
   InitStatePayload,
   ServerMessage,
+  SignalMilestone,
   SpiceLevel,
   TickerEvent,
 } from '../types/protocol';
@@ -13,6 +15,7 @@ export interface RealtimeState {
   activeUsers: number | null;
   lastSignalAt: number | null;
   recentEvents: TickerEvent[];
+  topCulprits: CulpritTally[];
   connected: boolean;
   transport: 'ws' | 'http' | 'connecting';
 }
@@ -35,6 +38,7 @@ export class RealtimeClient {
   private reconnectAttempt = 0;
   private destroyed = false;
   private wsEverOpened = false;
+  private inFlightPress: Promise<void> | null = null;
   private readonly handleOnline = (): void => {
     if (this.destroyed || this.state.connected) return;
     this.reconnectAttempt = 0;
@@ -52,6 +56,7 @@ export class RealtimeClient {
     activeUsers: null,
     lastSignalAt: null,
     recentEvents: [],
+    topCulprits: [],
     connected: false,
     transport: 'connecting',
   };
@@ -115,6 +120,7 @@ export class RealtimeClient {
     this.callbacks.onState({
       ...this.state,
       recentEvents: [...this.state.recentEvents],
+      topCulprits: [...this.state.topCulprits],
     });
   }
 
@@ -126,15 +132,17 @@ export class RealtimeClient {
       activeUsers: payload.activeUsers,
       lastSignalAt: payload.lastSignalAt,
       recentEvents: payload.recentEvents.slice(0, MAX_CLIENT_EVENTS),
+      topCulprits: Array.isArray(payload.topCulprits) ? payload.topCulprits : [],
     };
     this.emit();
   }
 
-  private prependEvent(event: TickerEvent, markLive: boolean): void {
-    const existingIdx = this.state.recentEvents.findIndex((e) => e.id === event.id);
-    if (existingIdx !== -1) return;
-    const nextEvent: TickerEvent = markLive ? { ...event, live: true } : event;
-    this.state.recentEvents = [nextEvent, ...this.state.recentEvents].slice(0, MAX_CLIENT_EVENTS);
+  private upsertEvent(event: TickerEvent, markLive: boolean): void {
+    const existing = this.state.recentEvents.find((e) => e.id === event.id);
+    const nextEvent: TickerEvent =
+      markLive || existing?.live ? { ...event, live: true } : { ...event };
+    const rest = this.state.recentEvents.filter((e) => e.id !== event.id);
+    this.state.recentEvents = [nextEvent, ...rest].slice(0, MAX_CLIENT_EVENTS);
   }
 
   private async fetchHttpSnapshot(): Promise<void> {
@@ -252,7 +260,10 @@ export class RealtimeClient {
         this.state.actuallySentAllTime = msg.actuallySentAllTime;
         this.state.activeUsers = msg.activeUsers;
         this.state.lastSignalAt = msg.lastSignalAt;
-        this.prependEvent(msg.event, true);
+        if (Array.isArray(msg.topCulprits)) {
+          this.state.topCulprits = msg.topCulprits;
+        }
+        this.upsertEvent(msg.event, true);
         this.emit();
       } else if (msg.type === 'presence') {
         this.state.activeUsers = msg.activeUsers;
@@ -262,6 +273,9 @@ export class RealtimeClient {
         }
         if (msg.lastSignalAt !== undefined) {
           this.state.lastSignalAt = msg.lastSignalAt;
+        }
+        if (Array.isArray(msg.topCulprits)) {
+          this.state.topCulprits = msg.topCulprits;
         }
         this.emit();
       }
@@ -314,11 +328,80 @@ export class RealtimeClient {
       return;
     }
 
+    const request = (async () => {
+      try {
+        const res = await fetch('/api/press', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ culprit: normalized }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          accepted?: boolean;
+          event?: TickerEvent | null;
+          state?: InitStatePayload;
+        };
+        if (data.state && data.state.type === 'init') {
+          this.applyInitSnapshot(data.state);
+          if (data.accepted && data.event) {
+            this.state.recentEvents = this.state.recentEvents.map((ev) =>
+              ev.id === data.event?.id ? { ...ev, live: true } : ev,
+            );
+            this.emit();
+          }
+        }
+      } catch {
+        // Offline / network error — local UX stays responsive
+      }
+    })();
+
+    this.inFlightPress = request;
     try {
-      const res = await fetch('/api/press', {
+      await request;
+    } finally {
+      if (this.inFlightPress === request) {
+        this.inFlightPress = null;
+      }
+    }
+  }
+
+  async sendEnrich(payload: {
+    culprit?: CulpritId | null;
+    milestone?: SignalMilestone | null;
+  }): Promise<void> {
+    const normalizedCulprit =
+      payload.culprit === undefined || payload.culprit === null || payload.culprit === 'general'
+        ? undefined
+        : payload.culprit;
+    const normalizedMilestone =
+      payload.milestone === undefined || payload.milestone === null ? undefined : payload.milestone;
+
+    if (!normalizedCulprit && !normalizedMilestone) {
+      return;
+    }
+
+    const frame: ClientMessage = {
+      type: 'enrich',
+      ...(normalizedCulprit ? { culprit: normalizedCulprit } : {}),
+      ...(normalizedMilestone ? { milestone: normalizedMilestone } : {}),
+    };
+
+    if (this.sendWsFrame(frame)) {
+      return;
+    }
+
+    if (this.inFlightPress) {
+      await this.inFlightPress;
+    }
+
+    try {
+      const res = await fetch('/api/enrich', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ culprit: normalized }),
+        body: JSON.stringify({
+          ...(normalizedCulprit ? { culprit: normalizedCulprit } : {}),
+          ...(normalizedMilestone ? { milestone: normalizedMilestone } : {}),
+        }),
       });
       if (!res.ok) return;
       const data = (await res.json()) as {

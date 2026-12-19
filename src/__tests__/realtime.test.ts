@@ -175,4 +175,143 @@ describe('RealtimeClient resilience', () => {
 
     client.stop();
   });
+
+  it('upserts enriched events in place and updates topCulprits from WS event frames', () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false });
+
+    const states: RealtimeState[] = [];
+    const client = new RealtimeClient({ onState: (s) => states.push(s) });
+    client.start();
+
+    const ws = MockWebSocket.instances[0];
+    ws.triggerOpen();
+    ws.triggerMessage({
+      type: 'init',
+      wantToQuit24h: 2,
+      actuallySentAllTime: 0,
+      activeUsers: null,
+      lastSignalAt: 2000,
+      recentEvents: [
+        { id: 'ev-tokyo', kind: 'press', location: 'Tokyo', culprit: null, ts: 2000 },
+        { id: 'ev-hk', kind: 'press', location: 'Hong Kong', culprit: null, ts: 1000 },
+      ],
+      topCulprits: [],
+    });
+
+    // Server enriches ev-hk with milestone + culprit and broadcasts it
+    ws.triggerMessage({
+      type: 'event',
+      event: {
+        id: 'ev-hk',
+        kind: 'press',
+        location: 'Hong Kong',
+        culprit: 'pointless-meeting',
+        milestone: 'desk-shattered',
+        ts: 3000,
+      },
+      wantToQuit24h: 2,
+      actuallySentAllTime: 0,
+      activeUsers: null,
+      lastSignalAt: 3000,
+      topCulprits: [{ culprit: 'pointless-meeting', count: 1 }],
+    });
+
+    const latest = states.at(-1)!;
+    expect(latest.recentEvents).toHaveLength(2);
+    expect(latest.recentEvents[0]).toMatchObject({
+      id: 'ev-hk',
+      culprit: 'pointless-meeting',
+      milestone: 'desk-shattered',
+      ts: 3000,
+      live: true,
+    });
+    expect(latest.recentEvents[1].id).toBe('ev-tokyo');
+    expect(latest.topCulprits).toEqual([{ culprit: 'pointless-meeting', count: 1 }]);
+
+    client.stop();
+  });
+
+  it('sends enrich over WebSocket when connected and skips no-op calls', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false });
+
+    const client = new RealtimeClient({ onState: () => {} });
+    client.start();
+
+    const ws = MockWebSocket.instances[0];
+    ws.triggerOpen();
+
+    await client.sendEnrich({ culprit: 'general' });
+    expect(ws.sent).toHaveLength(0);
+
+    await client.sendEnrich({ culprit: 'micromanager', milestone: 'desk-shattered' });
+    expect(ws.sent).toContain(
+      JSON.stringify({
+        type: 'enrich',
+        culprit: 'micromanager',
+        milestone: 'desk-shattered',
+      }),
+    );
+
+    client.stop();
+  });
+
+  it('falls back to POST /api/enrich when WebSocket is not open and applies returned state', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        accepted: true,
+        event: {
+          id: 'ev-hk',
+          kind: 'press',
+          location: 'Hong Kong',
+          culprit: 'rto-mandate',
+          milestone: 'button-broken',
+          ts: 4000,
+        },
+        state: {
+          type: 'init',
+          wantToQuit24h: 3,
+          actuallySentAllTime: 0,
+          activeUsers: null,
+          lastSignalAt: 4000,
+          recentEvents: [
+            {
+              id: 'ev-hk',
+              kind: 'press',
+              location: 'Hong Kong',
+              culprit: 'rto-mandate',
+              milestone: 'button-broken',
+              ts: 4000,
+            },
+          ],
+          topCulprits: [{ culprit: 'rto-mandate', count: 1 }],
+        },
+      }),
+    });
+    globalThis.fetch = fetchMock;
+
+    const states: RealtimeState[] = [];
+    const client = new RealtimeClient({ onState: (s) => states.push(s) });
+    client.start();
+    fetchMock.mockClear();
+
+    await client.sendEnrich({ culprit: 'rto-mandate', milestone: 'button-broken' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/enrich',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ culprit: 'rto-mandate', milestone: 'button-broken' }),
+      }),
+    );
+    expect(states.at(-1)?.topCulprits).toEqual([{ culprit: 'rto-mandate', count: 1 }]);
+    expect(states.at(-1)?.recentEvents[0]).toMatchObject({
+      id: 'ev-hk',
+      milestone: 'button-broken',
+      live: true,
+    });
+
+    client.stop();
+  });
 });

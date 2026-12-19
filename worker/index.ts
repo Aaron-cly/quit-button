@@ -46,6 +46,7 @@ export default {
       url.pathname === '/ws' ||
       url.pathname === '/api/state' ||
       url.pathname === '/api/press' ||
+      url.pathname === '/api/enrich' ||
       url.pathname === '/api/sent';
 
     if (isRealtimeRoute) {
