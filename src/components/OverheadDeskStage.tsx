@@ -27,6 +27,7 @@ import {
 import { useI18n } from '../i18n/context';
 import { BUTTON_CAP_SHARDS } from '../lib/envelopeSequence';
 import {
+  OVERHEAT_SMOKE_HITS,
   SMASH_CHECK_IN_MODAL_HITS,
   formatSmashElapsed,
 } from '../lib/officeIntervention';
@@ -113,6 +114,9 @@ interface OverheadDeskStageProps {
   smashFinishedElapsedMs?: number | null;
   buttonBroken?: boolean;
   buttonBurstSeq?: number;
+  buttonOoo?: boolean;
+  buttonOooReturnYear?: number | null;
+  buttonResigned?: boolean;
   repeatCallout?: RepeatCalloutInfo | null;
   onOpenCover: () => void;
   onCloseCover: () => void;
@@ -147,6 +151,9 @@ export function OverheadDeskStage({
   smashFinishedElapsedMs = null,
   buttonBroken = false,
   buttonBurstSeq = 0,
+  buttonOoo = false,
+  buttonOooReturnYear = null,
+  buttonResigned = false,
   repeatCallout = null,
   onOpenCover,
   onCloseCover,
@@ -203,6 +210,12 @@ export function OverheadDeskStage({
     Math.round((localImpacts / Math.max(1, smashTargetHits)) * 100),
   );
 
+  const oooYear = buttonOooReturnYear ?? new Date().getFullYear() + 1;
+  const isOverheated = deskHits >= OVERHEAT_SMOKE_HITS && !buttonOoo && !buttonResigned;
+  const smokeIntensity = isOverheated
+    ? Math.min(1, 0.38 + ((deskHits - OVERHEAT_SMOKE_HITS) / 45) * 0.62)
+    : 0;
+
   const localizedDamageStatus = desk.statusKey ? t.desk.damageStatus[desk.statusKey] : null;
   const armStatusText = smashActive
     ? coverOpen
@@ -211,9 +224,13 @@ export function OverheadDeskStage({
         : t.desk.statusSmashGo(smashTargetHits)
       : t.desk.statusSmashLift
     : coverOpen
-      ? buttonBroken
-        ? t.desk.statusSwitchExposed
-        : (localizedDamageStatus ?? (fired ? t.desk.statusArmedSent : t.desk.statusArmedReady))
+      ? buttonResigned
+        ? t.desk.statusButtonResigned
+        : buttonOoo
+          ? t.desk.statusButtonOoo(oooYear)
+          : buttonBroken
+            ? t.desk.statusSwitchExposed
+            : (localizedDamageStatus ?? (fired ? t.desk.statusArmedSent : t.desk.statusArmedReady))
       : desk.isShattered
         ? t.desk.statusDeskShatteredLift
         : t.desk.statusSafeLift;
@@ -1497,25 +1514,146 @@ export function OverheadDeskStage({
                     'inset 0 6px 18px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.08)',
                 }}
               >
+                {/* Ambient overheating smoke wisps (65x+ until button goes OOO or desk resets) */}
+                {isOverheated && (
+                  <svg
+                    id="button-overheat-smoke"
+                    aria-hidden="true"
+                    viewBox="0 0 120 120"
+                    className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 w-[115%] h-[115%] z-30 overflow-visible"
+                    style={{ opacity: smokeIntensity }}
+                    fill="none"
+                  >
+                    <path
+                      d="M44 76 C36 60 52 46 42 28 C37 19 44 10 49 4"
+                      stroke="rgba(216, 224, 228, 0.42)"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      className="smoke-wisp-1"
+                    />
+                    <path
+                      d="M62 72 C70 54 55 40 66 22 C71 14 64 5 59 -2"
+                      stroke="rgba(232, 238, 240, 0.36)"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      className="smoke-wisp-2"
+                    />
+                    <path
+                      d="M78 78 C84 62 70 50 79 34 C83 25 77 16 74 10"
+                      stroke="rgba(202, 212, 218, 0.32)"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      className="smoke-wisp-3"
+                    />
+                  </svg>
+                )}
+
                 <button
                   id="quit-btn"
                   type="button"
+                  data-button-ooo={buttonOoo && !buttonResigned ? 'true' : 'false'}
+                  data-button-resigned={buttonResigned ? 'true' : 'false'}
                   onClick={coverOpen ? onPressQuit : onOpenCover}
-                  style={buttonBroken ? undefined : buttonWearVars}
+                  style={buttonBroken || buttonOoo || buttonResigned ? undefined : buttonWearVars}
                   className={`${
-                    buttonBroken
-                      ? 'abort-button-broken'
-                      : `abort-button-c border-2 border-red-950/75 ${coverOpen ? 'is-armed' : ''}`
+                    buttonResigned
+                      ? 'abort-button-resigned'
+                      : buttonOoo
+                        ? 'abort-button-ooo'
+                        : buttonBroken
+                          ? `abort-button-broken ${isOverheated ? 'is-overheated' : ''}`
+                          : `abort-button-c border-2 border-red-950/75 ${coverOpen ? 'is-armed' : ''}`
                   } abort-button-c-size relative flex flex-col items-center justify-center text-white cursor-pointer`}
                   aria-label={
                     coverOpen
-                      ? buttonBroken
-                        ? t.desk.buttonBrokenAria
-                        : t.desk.buttonArmedAria
+                      ? buttonResigned
+                        ? t.desk.buttonResignedAria
+                        : buttonOoo
+                          ? t.desk.buttonOooAria(oooYear)
+                          : buttonBroken
+                            ? t.desk.buttonBrokenAria
+                            : t.desk.buttonArmedAria
                       : t.desk.buttonClosedAria
                   }
                 >
-                  {buttonBroken ? (
+                  {buttonResigned ? (
+                    <>
+                      {/* Empty hollow socket after the button resigned at 300x */}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 120 120"
+                        className="pointer-events-none absolute inset-0 w-full h-full"
+                        fill="none"
+                      >
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="48"
+                          stroke="rgba(163, 178, 175, 0.16)"
+                          strokeWidth="1.5"
+                          strokeDasharray="4 5"
+                        />
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="26"
+                          fill="#050708"
+                          stroke="rgba(255, 255, 255, 0.08)"
+                          strokeWidth="1.2"
+                        />
+                        {/* Two tiny empty mounting screw holes */}
+                        <circle cx="30" cy="60" r="3" fill="#040607" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+                        <circle cx="90" cy="60" r="3" fill="#040607" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+                      </svg>
+                      {/* Crooked yellow sticky note left inside the empty socket */}
+                      <span
+                        key={impactSeq}
+                        className={`${impactSeq > 0 ? 'button-cap-slam' : ''} relative z-10 inline-flex items-center justify-center`}
+                      >
+                        <span
+                          className="button-resigned-note inline-flex items-center justify-center px-2.5 py-2 rounded-[3px] shadow-lg"
+                          style={{
+                            backgroundColor: 'var(--sticky-bg)',
+                            color: 'var(--sticky-ink)',
+                            transform: 'rotate(-7deg)',
+                            boxShadow:
+                              '0 6px 12px rgba(0, 0, 0, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.1)',
+                          }}
+                        >
+                          <span className="font-ed-mono text-[11px] sm:text-xs font-black tracking-[0.08em] leading-none whitespace-nowrap">
+                            {t.desk.resignedNoteLabel}
+                          </span>
+                        </span>
+                      </span>
+                    </>
+                  ) : buttonOoo ? (
+                    <span
+                      key={impactSeq}
+                      className={`button-ooo-face ${impactSeq > 0 ? 'button-cap-slam' : ''} relative z-10 flex flex-col items-center justify-center w-full h-full rounded-full overflow-hidden px-2`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rounded-full mb-1"
+                        style={{
+                          backgroundColor: 'var(--stamp)',
+                          boxShadow: '0 0 8px var(--stamp)',
+                        }}
+                      />
+                      <span className="font-ed-mono text-lg sm:text-xl font-black tracking-[0.16em] leading-none text-[#e7f3f0]">
+                        OOO
+                      </span>
+                      <span
+                        className="font-ed-mono text-[9px] sm:text-[10px] font-bold tracking-[0.08em] uppercase mt-1 px-1.5 py-0.5 rounded border"
+                        style={{
+                          color: 'var(--stamp)',
+                          borderColor: 'rgba(76, 192, 175, 0.38)',
+                          backgroundColor: 'rgba(76, 192, 175, 0.12)',
+                        }}
+                      >
+                        {t.desk.oooBackLabel(oooYear)}
+                      </span>
+                    </span>
+                  ) : buttonBroken ? (
                     <>
                       {/* Broken cavity: jagged snapped red cap remnants + coiled ejector spring */}
                       <svg

@@ -208,7 +208,11 @@ export function getSessionImpactMessage(
   const copy = getMessages(locale).repeatCallout;
   const prefix = copy.sessionPrefix(sessionImpacts);
   let suffix: string | null = null;
-  if (sessionImpacts >= 40) suffix = copy.tiers.at40;
+  if (sessionImpacts >= 300) suffix = copy.tiers.at300;
+  else if (sessionImpacts >= 150) suffix = copy.tiers.at150;
+  else if (sessionImpacts >= 100) suffix = copy.tiers.at100;
+  else if (sessionImpacts >= 60) suffix = copy.tiers.at60;
+  else if (sessionImpacts >= 40) suffix = copy.tiers.at40;
   else if (sessionImpacts >= 30) suffix = copy.tiers.at30;
   else if (sessionImpacts >= 20) suffix = copy.tiers.at20;
   else if (sessionImpacts >= 10) suffix = copy.tiers.at10;

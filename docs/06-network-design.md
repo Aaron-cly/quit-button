@@ -77,16 +77,16 @@ type WireEvent =
 
 | Frame | Format | Notes | Typical Size |
 | :--- | :--- | :--- | ---: |
-| **Init** (`t: 'i'`) | `{"t":"i","q":137,"u":4,"l":12,"e":[...],"c":[0,1,0,0,0,3,0,1]}` | Max `RECENT_EVENTS_WIRE_LIMIT = 6` events; omits `u`, `l`, `c` when null/all-zero. | **~210–250 B** *(down from 3,763 B)* |
-| **Delta Tick** (`t: 'd'`) | `{"t":"d","q"?:n,"u"?:n,"l"?:n,"e"?:[...],"c"?:[...]}` | **Strictly dirty-only:** unchanged fields are omitted. Presence-only tick is `{"t":"d","u":4}` (15 B). | **15–95 B** *(down from 450–620 B)* |
+| **Init** (`t: 'i'`) | `{"t":"i","q":137,"a":412,"u":4,"l":12,"e":[...],"c":[0,1,0,0,0,3,0,1]}` | Max `RECENT_EVENTS_WIRE_LIMIT = 6` events; omits `a` when 0, `u` when `< 3` (`PRESENCE_THRESHOLD`), and `l`/`c` when null/all-zero. | **~215–260 B** *(down from 3,763 B)* |
+| **Delta Tick** (`t: 'd'`) | `{"t":"d","q"?:n,"a"?:n,"u"?:n\|null,"l"?:n,"e"?:[...],"c"?:[...]}` | **Strictly dirty-only:** unchanged fields are omitted. Presence-only tick is `{"t":"d","u":4}` (15 B); dropping below `3` sends `{"t":"d","u":null}`. | **15–105 B** *(down from 450–620 B)* |
 | **Pong** | `p` | Raw 1-byte string via DO WebSocket Auto-Response (zero DO wake). | **1 B** *(down from 15 B)* |
 
 ### 3.4 Client → Server Frames
 
 | Frame | Format | Notes | Size |
 | :--- | :--- | :--- | ---: |
-| **Press** (`t: 'p'`) | `{"t":"p","c"?:0..7,"m"?:1\|2}` | Supports optional `culprit` (`c`) and `milestone` (`m`) atomically for Option A summary flushes. | **9–21 B** |
-| **Enrich** (`t: 'e'`) | `{"t":"e","c"?:0..7,"m"?:1\|2}` | Sent only when a user picks/changes a reason or hits a higher milestone *after* initial press flushed. | **15–21 B** |
+| **Press** (`t: 'p'`) | `{"t":"p","c"?:0..7,"m"?:1\|2,"n"?:2..200}` | Supports optional `culprit` (`c`), `milestone` (`m`), and batched raw press count (`n`, omitted when `1`) atomically for Option A summary flushes. | **9–29 B** |
+| **Enrich** (`t: 'e'`) | `{"t":"e","c"?:0..7,"m"?:1\|2,"n"?:1..200}` | Sent when a user picks/changes a reason, hits a higher milestone, or flushes follow-up raw hits (`n`) *after* initial press flushed. Hits-only frames never touch `recent_events` or `last_signal_at`. | **12–29 B** |
 | **Ping** | `p` | Raw 1-byte string every `50s`. | **1 B** |
 
 > **Backward Compatibility:** Both `/ws` and `POST /api/*` continue accepting legacy `{ type: 'press' | 'enrich' | 'ping', culprit, milestone }` frames, and `RealtimeClient` decodes legacy `init` / `event` / `presence` / `pong` frames so live tabs never break across deployments.
@@ -148,6 +148,7 @@ Implemented in [worker/hubState.ts](../worker/hubState.ts), [worker/quitHub.ts](
 - **Sole-socket baseline sync:** When the first connected socket upgrades (`activeUsers === 1`), `syncBroadcastBaseline` aligns the broadcast snapshot with the `init` frame just sent so no redundant tick fires 500ms later. Similarly, `hydrate()` seeds the broadcast baseline from SQLite so post-hibernation presence ticks omit unchanged `q`/`l`/`c`.
 - **Event prioritization:** Each tick emits at most `MAX_TICK_EVENTS = 3` highlight events from `pendingTickEvents`, ranked by `button-broken` > `desk-shattered` > has `culprit` > newest timestamp, then ordered newest-first.
 - **No-op cancellation:** If presence bounces (`10 → 11 → 10`) before the alarm fires, `buildTickDelta` returns `null` and **0 bytes** are sent.
+- **Slower `a`-only coalescing:** When *only* `allTimePresses` (`a`) changed from follow-up raw hits (no `q`, `c`, `m`, `e`, `l`, or `u` change), `scheduleTick(now, false)` uses `ALL_TIME_ONLY_TICK_MS = 10,000 ms` — any concurrent urgent event pulls the alarm earlier and bundles `tick.a` for free.
 
 ### 5.2 RAM-First Counters & Batched SQLite Persistence
 - On DO wake/boot (`blockConcurrencyWhile`), `HubEngine.hydrate()` loads the active 24h `press_buckets` (≤ 288 rows), `culprit_buckets` (≤ 288 × 8), `recent_events` (top 8), `meta.last_signal_at`, and `meta.event_seq` into RAM once.
@@ -215,6 +216,9 @@ Scenario: Every concurrent user loads the page, clicks 50 times, and selects a r
 | `HTTP_FALLBACK_DELAY_MS` / `HTTP_POLL_MS` | `1.2s` / `30s` | Delayed HTTP snapshot guard and fallback poll interval |
 | `HIDDEN_DISCONNECT_MS` | `15s` | Background-tab delay before closing WS cleanly |
 | `PRESS_IDLE_FLUSH_MS` / `PRESS_MODAL_IDLE_FLUSH_MS` | `3.5s` / `6s` | Option A deferred press idle timers (normal / `ReasonModal` open) |
+| `HITS_IDLE_FLUSH_MS` / `IN_FLIGHT_HITS_TIMEOUT_MS` | `6s` / `12s` | Idle flush for post-flush hits-only batches and optimistic reconciliation safety timeout |
+| `ALL_TIME_ONLY_TICK_MS` | `10s` | Slower coalescing alarm interval when only `allTimePresses` changed |
+| `MAX_HITS_PER_FRAME` / `HITS_IP_MAX_IN_WINDOW` | `200` / `500` per `10 min` | Max batched raw hits per frame and per-`ipHash` sliding window budget |
 | `ENRICH_MILESTONE_DEBOUNCE_MS` / `ENRICH_CULPRIT_DEBOUNCE_MS` | `2s` / `400ms` | Post-flush debounce timers for Click 40 milestone and reason toggles |
 | `PRESS_SOCKET_COOLDOWN_MS` | `60s` | Server-enforced 1 global press per 60s per socket |
 | `PRESS_IP_MAX_IN_WINDOW` / `ENRICH_IP_MAX_IN_WINDOW` | `5` / `10` per `10 min` | Per-`ipHash` sliding window rate limits |

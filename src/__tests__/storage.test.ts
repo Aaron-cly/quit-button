@@ -62,6 +62,18 @@ describe('localStorage repeat-visit escalation & helpers', () => {
     expect(getRepeatCallout(state, 55)?.message).toBe(
       '55 impacts this session. The desk has officially resigned, too.',
     );
+    expect(getRepeatCallout(state, 60)?.message).toBe(
+      "60 impacts this session. Even the button's LED is asking for PTO.",
+    );
+    expect(getRepeatCallout(state, 100)?.message).toBe(
+      '100 impacts this session. Facilities has condemned this floor.',
+    );
+    expect(getRepeatCallout(state, 150)?.message).toBe(
+      "150 impacts this session. The button clocked out. You're slamming an auto-reply.",
+    );
+    expect(getRepeatCallout(state, 300)?.message).toBe(
+      "300 impacts this session. Even the button couldn't stay in this org.",
+    );
 
     // Priority 2: 2+ unique days pressed
     state = recordLocalPress(state, new Date(2026, 3, 2));

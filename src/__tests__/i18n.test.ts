@@ -549,6 +549,16 @@ describe('localized domain helpers', () => {
     expect(localizeLocation('Sydney', 'zh-HK')).toBe('悉尼');
     expect(localizeLocation('Italy', 'zh-HK')).toBe('意大利');
     expect(localizeLocation('Hong Kong', 'zh-HK')).toBe('香港');
+
+    const oooTw = getOfficePingForImpact(150, 'zh-TW', 2026);
+    expect(oooTw?.sender).toBe('離職按鈕');
+    expect(oooTw?.message).toContain('2027');
+
+    const oooHk = getOfficePingForImpact(150, 'zh-HK', 2026);
+    expect(oooHk?.sender).toBe('一鍵辭職掣');
+    expect(oooHk?.message).toContain('2027');
+
+    expect(getRepeatCallout(hkState, 300, 'zh-HK')?.message).toContain('連粒掣都喺呢間公司捱唔落去');
   });
 
   it('wraps CJK and mixed CJK/Latin text cleanly without leading punctuation', () => {

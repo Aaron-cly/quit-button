@@ -1,6 +1,10 @@
 export type SpiceLevel = 1 | 2 | 3 | 4;
 
-export type SignalMilestone = 'desk-shattered' | 'button-broken';
+export type SignalMilestone =
+  | 'desk-shattered'
+  | 'button-broken'
+  | 'rage-pressed-100'
+  | 'button-resigned-300';
 
 export type CulpritId =
   | 'general'
@@ -38,6 +42,8 @@ export const VALID_SPICE_LEVELS: readonly SpiceLevel[] = [1, 2, 3, 4] as const;
 export const VALID_MILESTONES: readonly SignalMilestone[] = [
   'desk-shattered',
   'button-broken',
+  'rage-pressed-100',
+  'button-resigned-300',
 ] as const;
 
 export const HEARTBEAT_PING = 'p';
@@ -60,6 +66,8 @@ export const CULPRIT_TO_INDEX: Record<SpecificCulpritId, number> = {
 export const MILESTONE_TO_INDEX: Record<SignalMilestone, number> = {
   'desk-shattered': 1,
   'button-broken': 2,
+  'rage-pressed-100': 3,
+  'button-resigned-300': 4,
 };
 
 export function isValidCulprit(value: unknown): value is CulpritId {
@@ -97,6 +105,8 @@ export function encodeMilestoneIndex(value: SignalMilestone | null | undefined):
 export function decodeMilestoneIndex(value: unknown): SignalMilestone | null {
   if (value === 1) return 'desk-shattered';
   if (value === 2) return 'button-broken';
+  if (value === 3) return 'rage-pressed-100';
+  if (value === 4) return 'button-resigned-300';
   return null;
 }
 
@@ -130,12 +140,27 @@ export function parseInboundMilestone(
     if (raw === 0) return { ok: true, value: null };
     if (raw === 1) return { ok: true, value: 'desk-shattered' };
     if (raw === 2) return { ok: true, value: 'button-broken' };
+    if (raw === 3) return { ok: true, value: 'rage-pressed-100' };
+    if (raw === 4) return { ok: true, value: 'button-resigned-300' };
     return { ok: false };
   }
   if (isValidMilestone(raw)) {
     return { ok: true, value: raw };
   }
   return { ok: false };
+}
+
+export function parseInboundHits(
+  raw: unknown,
+  options: { defaultValue: number; max: number },
+): { ok: true; value: number } | { ok: false } {
+  if (raw === null || raw === undefined) {
+    return { ok: true, value: options.defaultValue };
+  }
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1) {
+    return { ok: false };
+  }
+  return { ok: true, value: Math.min(raw, options.max) };
 }
 
 export interface TickerEvent {
@@ -151,7 +176,8 @@ export interface TickerEvent {
 export interface InitStatePayload {
   type: 'init';
   wantToQuit24h: number;
-  activeUsers: number | null; // Live connected WebSocket count (null before first snapshot)
+  allTimePresses?: number;
+  activeUsers: number | null; // Live connected WebSocket count (null below PRESENCE_THRESHOLD)
   lastSignalAt: number | null;
   recentEvents: TickerEvent[];
   topCulprits?: CulpritTally[];
@@ -160,6 +186,7 @@ export interface InitStatePayload {
 export interface TickDeltaPayload {
   type: 'tick';
   wantToQuit24h?: number;
+  allTimePresses?: number;
   activeUsers?: number | null;
   lastSignalAt?: number | null;
   events?: TickerEvent[];
@@ -189,8 +216,8 @@ export type ServerMessage =
     };
 
 export type ClientMessage =
-  | { type: 'press'; culprit: CulpritId | null; milestone?: SignalMilestone | null }
-  | { type: 'enrich'; culprit?: CulpritId | null; milestone?: SignalMilestone | null }
+  | { type: 'press'; culprit: CulpritId | null; milestone?: SignalMilestone | null; hits?: number }
+  | { type: 'enrich'; culprit?: CulpritId | null; milestone?: SignalMilestone | null; hits?: number }
   | { type: 'ping' };
 
 // Compact wire representations (v2)
@@ -201,7 +228,8 @@ export type WireEvent =
 export interface WireInitMessage {
   t: 'i';
   q: number;
-  u?: number;
+  a?: number; // cumulative all-time accepted presses (omitted when 0)
+  u?: number; // masked server-side below PRESENCE_THRESHOLD
   l?: number; // seconds since lastSignalAt (0 = just now)
   e: WireEvent[];
   c?: number[]; // 8-int array ordered by SPECIFIC_CULPRITS
@@ -210,7 +238,8 @@ export interface WireInitMessage {
 export interface WireTickMessage {
   t: 'd';
   q?: number;
-  u?: number;
+  a?: number;
+  u?: number | null; // null clears online count when dropping below PRESENCE_THRESHOLD
   l?: number;
   e?: WireEvent[];
   c?: number[];
@@ -222,12 +251,14 @@ export interface WireClientPressMessage {
   t: 'p';
   c?: number;
   m?: number;
+  n?: number;
 }
 
 export interface WireClientEnrichMessage {
   t: 'e';
   c?: number;
   m?: number;
+  n?: number;
 }
 
 export type WireClientMessage = WireClientPressMessage | WireClientEnrichMessage;
@@ -310,6 +341,7 @@ export function decodeWireEvent(
 export function encodeWireInit(
   params: {
     wantToQuit24h: number;
+    allTimePresses?: number;
     activeUsers: number | null;
     lastSignalAt: number | null;
     recentEvents: readonly TickerEvent[];
@@ -322,6 +354,9 @@ export function encodeWireInit(
     q: params.wantToQuit24h,
     e: params.recentEvents.map((ev) => encodeWireEvent(ev, nowMs, true)),
   };
+  if (typeof params.allTimePresses === 'number' && params.allTimePresses > 0) {
+    msg.a = Math.floor(params.allTimePresses);
+  }
   if (params.activeUsers !== null) {
     msg.u = params.activeUsers;
   }
@@ -337,24 +372,32 @@ export function encodeWireInit(
 export function encodeClientPress(
   culprit?: CulpritId | null,
   milestone?: SignalMilestone | null,
+  hits?: number,
 ): WireClientPressMessage {
   const msg: WireClientPressMessage = { t: 'p' };
   const cIdx = encodeCulpritIndex(culprit);
   if (cIdx >= 0) msg.c = cIdx;
   const mIdx = encodeMilestoneIndex(milestone);
   if (mIdx > 0) msg.m = mIdx;
+  if (typeof hits === 'number' && Number.isFinite(hits) && Math.floor(hits) > 1) {
+    msg.n = Math.floor(hits);
+  }
   return msg;
 }
 
 export function encodeClientEnrich(
   culprit?: CulpritId | null,
   milestone?: SignalMilestone | null,
+  hits?: number,
 ): WireClientEnrichMessage {
   const msg: WireClientEnrichMessage = { t: 'e' };
   const cIdx = encodeCulpritIndex(culprit);
   if (cIdx >= 0) msg.c = cIdx;
   const mIdx = encodeMilestoneIndex(milestone);
   if (mIdx > 0) msg.m = mIdx;
+  if (typeof hits === 'number' && Number.isFinite(hits) && Math.floor(hits) >= 1) {
+    msg.n = Math.floor(hits);
+  }
   return msg;
 }
 
@@ -371,10 +414,15 @@ export function decodeWireInit(raw: WireInitMessage, nowMs = Date.now()): InitSt
       ? Math.max(0, nowMs - raw.l * 1000)
       : null;
 
+  const wantToQuit24h = Number(raw.q ?? 0);
+  const decodedA =
+    typeof raw.a === 'number' && Number.isFinite(raw.a) && raw.a >= 0 ? Math.floor(raw.a) : 0;
+
   return {
     type: 'init',
-    wantToQuit24h: Number(raw.q ?? 0),
-    activeUsers: typeof raw.u === 'number' ? raw.u : null,
+    wantToQuit24h,
+    allTimePresses: Math.max(decodedA, wantToQuit24h),
+    activeUsers: typeof raw.u === 'number' && raw.u > 0 ? raw.u : null,
     lastSignalAt,
     recentEvents,
     topCulprits: raw.c ? decodeCulpritCounts(raw.c) : [],
@@ -386,8 +434,13 @@ export function decodeWireTick(raw: WireTickMessage, nowMs = Date.now()): TickDe
   if (typeof raw.q === 'number') {
     delta.wantToQuit24h = raw.q;
   }
-  if (typeof raw.u === 'number') {
-    delta.activeUsers = raw.u;
+  if (typeof raw.a === 'number' && Number.isFinite(raw.a) && raw.a >= 0) {
+    delta.allTimePresses = Math.floor(raw.a);
+  }
+  if (raw.u === null) {
+    delta.activeUsers = null;
+  } else if (typeof raw.u === 'number') {
+    delta.activeUsers = raw.u > 0 ? raw.u : null;
   }
   if (typeof raw.l === 'number' && Number.isFinite(raw.l) && raw.l >= 0) {
     delta.lastSignalAt = Math.max(0, nowMs - raw.l * 1000);

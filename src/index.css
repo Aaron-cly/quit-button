@@ -379,6 +379,55 @@
     0 0 28px rgba(255, 59, 31, 0.65);
 }
 
+.abort-button-broken.is-overheated {
+  border-color: rgba(255, 118, 48, 0.72);
+  box-shadow:
+    inset 0 8px 20px rgba(0, 0, 0, 0.9),
+    inset 0 0 24px rgba(255, 92, 31, 0.34),
+    0 0 36px rgba(255, 84, 31, 0.42);
+}
+
+/* Post-150x Button Out-of-Office Auto-Reply State */
+.abort-button-ooo {
+  background: radial-gradient(circle at 38% 30%, #24363c 0%, #152126 74%, #0f181c 100%);
+  border-radius: 9999px;
+  border: 2px solid rgba(76, 192, 175, 0.48);
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.14),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.55),
+    0 4px 0 #0a1114,
+    0 0 24px rgba(76, 192, 175, 0.24);
+  transition: transform 65ms ease, box-shadow 120ms ease, border-color 180ms ease;
+}
+
+.abort-button-ooo:active {
+  transform: translateY(3px) scale(0.97);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.6),
+    0 1px 0 #0a1114,
+    0 0 30px rgba(76, 192, 175, 0.38);
+}
+
+/* Post-300x Empty Socket After the Button Resigns */
+.abort-button-resigned {
+  background: radial-gradient(circle at 50% 45%, #12171b 0%, #080b0d 70%, #040507 100%);
+  border-radius: 9999px;
+  border: 1.5px solid rgba(163, 178, 175, 0.22);
+  box-shadow:
+    inset 0 10px 24px rgba(0, 0, 0, 0.95),
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.abort-button-resigned:active .button-resigned-note {
+  transform: rotate(-5deg) scale(0.95) !important;
+}
+
+.clock-hand-smooth {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .desk-armed-glow {
   opacity: 0;
   transition: opacity 280ms ease;
@@ -1006,6 +1055,56 @@
   animation: button-led-flicker 1.9s steps(1, end) infinite;
 }
 
+/* Overheated button smoke wisps (65x+ until OOO or desk reset) */
+@keyframes smoke-wisp-rise {
+  0% {
+    transform: translate3d(0, 8px, 0) scaleY(0.85);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.72;
+  }
+  70% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(-4px, -18px, 0) scaleY(1.18);
+    opacity: 0;
+  }
+}
+
+.smoke-wisp-1 {
+  animation: smoke-wisp-rise 2.6s ease-out infinite;
+}
+
+.smoke-wisp-2 {
+  animation: smoke-wisp-rise 2.9s ease-out 0.85s infinite;
+}
+
+.smoke-wisp-3 {
+  animation: smoke-wisp-rise 2.4s ease-out 1.65s infinite;
+}
+
+/* 100x Counter-Offer Vermilion Rubber Stamp Slam */
+@keyframes offer-stamp-slam {
+  0% {
+    transform: scale(1.75) rotate(-14deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.95) rotate(-7deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+.offer-rejected-stamp {
+  animation: offer-stamp-slam 220ms cubic-bezier(0.18, 0.9, 0.28, 1.08) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .steam-1,
   .steam-2,
@@ -1033,13 +1132,18 @@
   .button-led-flicker,
   .envelope-fly-in,
   .wax-seal-pop,
-  .wax-seal-ring {
+  .wax-seal-ring,
+  .smoke-wisp-1,
+  .smoke-wisp-2,
+  .smoke-wisp-3,
+  .offer-rejected-stamp {
     animation: none !important;
   }
 
   .desk-item-drift,
   .desk-slab,
   .coffee-puddle-grow,
+  .clock-hand-smooth,
   .envelope-scrim,
   .envelope-stage-shift,
   .envelope-flap-3d,

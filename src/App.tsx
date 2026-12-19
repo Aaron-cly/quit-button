@@ -5,7 +5,7 @@ import { OfficePingStack } from './components/OfficePingStack';
 import { OfficeWallClock } from './components/OfficeWallClock';
 import { OverheadDeskStage } from './components/OverheadDeskStage';
 import { TopUtilityBar } from './components/TopUtilityBar';
-import { PRESS_SOCKET_COOLDOWN_MS, SITE_URL } from './config';
+import { SITE_URL } from './config';
 import { getCulpritLabel } from './data/culprits';
 import {
   type Locale,
@@ -21,12 +21,17 @@ import { SHATTER_HITS } from './lib/deskPhysics';
 import type { EnvelopeOrigin } from './lib/envelopeSequence';
 import {
   AUTO_DRAFT_HITS,
+  BUTTON_OOO_HITS,
+  BUTTON_RESIGNED_HITS,
   CHECK_IN_MODAL_HITS,
+  COUNTER_OFFER_HITS,
   REASON_MODAL_HITS,
   SMASH_CHECK_IN_MODAL_HITS,
   type OfficePing,
   buildCheckInReport,
+  getButtonOooReturnYear,
   getOfficePingForImpact,
+  isButtonOooPingHit,
 } from './lib/officeIntervention';
 import { soundEngine } from './lib/sound';
 import {
@@ -50,14 +55,26 @@ const loadEnvelopeRevealOverlay = () =>
   }));
 const loadCheckInModal = () =>
   import('./components/CheckInModal').then((m) => ({ default: m.CheckInModal }));
+const loadCounterOfferModal = () =>
+  import('./components/CounterOfferModal').then((m) => ({ default: m.CounterOfferModal }));
+const loadButtonResignedModal = () =>
+  import('./components/ButtonResignedModal').then((m) => ({ default: m.ButtonResignedModal }));
 
 const ResignationDrawer = lazy(loadResignationDrawer);
 const ReasonModal = lazy(loadReasonModal);
 const EnvelopeRevealOverlay = lazy(loadEnvelopeRevealOverlay);
 const CheckInModal = lazy(loadCheckInModal);
+const CounterOfferModal = lazy(loadCounterOfferModal);
+const ButtonResignedModal = lazy(loadButtonResignedModal);
 
 const INITIAL_REALTIME: RealtimeState = {
   wantToQuit24h: 0,
+  allTimePresses: 0,
+  optimisticQuit: 0,
+  optimisticHits: 0,
+  localQuitSeq: 0,
+  localHitSeq: 0,
+  hydrated: false,
   activeUsers: null,
   lastSignalAt: null,
   recentEvents: [],
@@ -96,7 +113,6 @@ export function App() {
   }, [locale]);
 
   const [realtime, setRealtime] = useState<RealtimeState>(INITIAL_REALTIME);
-  const [optimisticQuitDelta, setOptimisticQuitDelta] = useState(0);
 
   // Core interaction state machine
   const [coverOpen, setCoverOpen] = useState(false);
@@ -107,17 +123,22 @@ export function App() {
   const [desksDestroyed, setDesksDestroyed] = useState(0);
   const [impactSeq, setImpactSeq] = useState(0);
 
-  // Escalation state (10x reason modal, 20x ping, 40x button break + envelope reveal, 60x check-in card)
+  // Escalation state (10x reason, 20x ping, 40x button break + envelope, 60x check-in, 100x counter-offer, 150x button OOO)
   const [reasonModalOpen, setReasonModalOpen] = useState(false);
   const [activePings, setActivePings] = useState<OfficePing[]>([]);
   const [autoEscalatedAt40, setAutoEscalatedAt40] = useState(false);
   const [buttonBroken, setButtonBroken] = useState(false);
   const [buttonBurstSeq, setButtonBurstSeq] = useState(0);
+  const [buttonOoo, setButtonOoo] = useState(false);
+  const [buttonResigned, setButtonResigned] = useState(false);
   const [envelopeRevealOpen, setEnvelopeRevealOpen] = useState(false);
   const [envelopeOrigin, setEnvelopeOrigin] = useState<EnvelopeOrigin | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInFromSmash, setCheckInFromSmash] = useState(false);
   const [checkInElapsedMs, setCheckInElapsedMs] = useState(1000);
+  const [counterOfferOpen, setCounterOfferOpen] = useState(false);
+  const [buttonResignedOpen, setButtonResignedOpen] = useState(false);
+  const [pizzaAcceptedNotice, setPizzaAcceptedNotice] = useState(false);
   const [firstImpactAtMs, setFirstImpactAtMs] = useState<number | null>(null);
   const [smashFinishedElapsedMs, setSmashFinishedElapsedMs] = useState<number | null>(null);
 
@@ -126,20 +147,26 @@ export function App() {
   const [spice, setSpice] = useState<SpiceLevel>(1);
 
   const realtimeClientRef = useRef<RealtimeClient | null>(null);
-  const lastGlobalPressAtRef = useRef<number>(0);
-  const hasGlobalPressRef = useRef<boolean>(false);
   const deskShatterEnrichedRef = useRef<boolean>(false);
+  const rage100EnrichedRef = useRef<boolean>(false);
+  const buttonResignedEnrichedRef = useRef<boolean>(false);
   const sessionImpactsRef = useRef<number>(0);
   const firstImpactAtRef = useRef<number | null>(null);
   const reasonModalTriggeredRef = useRef<boolean>(false);
   const reasonModalTimerRef = useRef<number | null>(null);
   const autoDraftTriggeredRef = useRef<boolean>(false);
   const checkInTriggeredRef = useRef<boolean>(false);
+  const counterOfferTriggeredRef = useRef<boolean>(false);
+  const buttonResignedTriggeredRef = useRef<boolean>(false);
   const smashCheckInTriggeredRef = useRef<boolean>(false);
   const smashModeRef = useRef<boolean>(Boolean(localState.smashMode));
   const drawerOpenRef = useRef<boolean>(false);
   const envelopeRevealOpenRef = useRef<boolean>(false);
   const checkInOpenRef = useRef<boolean>(false);
+  const counterOfferOpenRef = useRef<boolean>(false);
+  const buttonResignedOpenRef = useRef<boolean>(false);
+  const buttonOooRef = useRef<boolean>(false);
+  const buttonResignedRef = useRef<boolean>(false);
   const pingTimersRef = useRef<Map<string, number>>(new Map());
   const milestoneTimerRef = useRef<number | null>(null);
 
@@ -147,7 +174,19 @@ export function App() {
     drawerOpenRef.current = drawerOpen;
     envelopeRevealOpenRef.current = envelopeRevealOpen;
     checkInOpenRef.current = checkInOpen;
-  }, [drawerOpen, envelopeRevealOpen, checkInOpen]);
+    counterOfferOpenRef.current = counterOfferOpen;
+    buttonResignedOpenRef.current = buttonResignedOpen;
+    buttonOooRef.current = buttonOoo;
+    buttonResignedRef.current = buttonResigned;
+  }, [
+    drawerOpen,
+    envelopeRevealOpen,
+    checkInOpen,
+    counterOfferOpen,
+    buttonResignedOpen,
+    buttonOoo,
+    buttonResigned,
+  ]);
 
   // Inform RealtimeClient when ReasonModal opens/closes so Option A flush timer waits cleanly
   useEffect(() => {
@@ -179,10 +218,6 @@ export function App() {
     const client = new RealtimeClient({
       onState: (nextState) => {
         setRealtime(nextState);
-        // Preserve local +1 optimistic counter while Option A press is still buffered locally
-        if (!client.hasPendingPress()) {
-          setOptimisticQuitDelta(0);
-        }
       },
     });
     realtimeClientRef.current = client;
@@ -211,11 +246,22 @@ export function App() {
     };
   }, []);
 
-  const displayedQuit24h = realtime.wantToQuit24h + optimisticQuitDelta;
+  const displayedQuit24h = realtime.wantToQuit24h + realtime.optimisticQuit;
+  const displayedAllTimePresses = Math.max(
+    displayedQuit24h,
+    realtime.allTimePresses + realtime.optimisticHits,
+  );
 
-  const repeatCallout = useMemo(
-    () => getRepeatCallout(localState, sessionImpacts, locale),
-    [localState, sessionImpacts, locale],
+  const repeatCallout = useMemo(() => {
+    if (pizzaAcceptedNotice) {
+      return { tone: 'good' as const, message: t.repeatCallout.pizzaAccepted };
+    }
+    return getRepeatCallout(localState, sessionImpacts, locale);
+  }, [pizzaAcceptedNotice, t.repeatCallout.pizzaAccepted, localState, sessionImpacts, locale]);
+
+  const buttonOooReturnYear = useMemo(
+    () => getButtonOooReturnYear(sessionImpacts),
+    [sessionImpacts],
   );
 
   const checkInReport = useMemo(
@@ -347,6 +393,8 @@ export function App() {
         milestoneTimerRef.current = null;
       }
       setReasonModalOpen(false);
+      counterOfferOpenRef.current = false;
+      setCounterOfferOpen(false);
       clearAllPings();
     }
 
@@ -366,7 +414,9 @@ export function App() {
   }, []);
 
   const handlePressQuit = useCallback(() => {
-    if (checkInOpenRef.current) return;
+    if (checkInOpenRef.current || counterOfferOpenRef.current || buttonResignedOpenRef.current) {
+      return;
+    }
 
     const now = Date.now();
     if (firstImpactAtRef.current === null) {
@@ -379,7 +429,27 @@ export function App() {
     const nextSessionImpacts = sessionImpactsRef.current + 1;
     sessionImpactsRef.current = nextSessionImpacts;
 
-    soundEngine.playSlam(nextDeskHits, SHATTER_HITS);
+    setPizzaAcceptedNotice(false);
+
+    const isOooPingHit = isButtonOooPingHit(nextSessionImpacts);
+    if (isOooPingHit) {
+      buttonOooRef.current = true;
+      setButtonOoo(true);
+    }
+
+    if (nextSessionImpacts === BUTTON_RESIGNED_HITS) {
+      buttonResignedRef.current = true;
+      setButtonResigned(true);
+      soundEngine.playButtonResignedChime();
+    } else if (buttonResignedRef.current) {
+      soundEngine.playEmptySocketKnock();
+    } else if (nextSessionImpacts === BUTTON_OOO_HITS) {
+      soundEngine.playOooActivated();
+    } else if (buttonOooRef.current) {
+      soundEngine.playOooAutoReply();
+    } else {
+      soundEngine.playSlam(nextDeskHits, SHATTER_HITS);
+    }
     setDeskHits(nextDeskHits);
     let milestoneToEnrich: SignalMilestone | null = null;
     if (nextDeskHits === SHATTER_HITS) {
@@ -388,6 +458,14 @@ export function App() {
         deskShatterEnrichedRef.current = true;
         milestoneToEnrich = 'desk-shattered';
       }
+    }
+    if (nextSessionImpacts === COUNTER_OFFER_HITS && !rage100EnrichedRef.current) {
+      rage100EnrichedRef.current = true;
+      milestoneToEnrich = 'rage-pressed-100';
+    }
+    if (nextSessionImpacts === BUTTON_RESIGNED_HITS && !buttonResignedEnrichedRef.current) {
+      buttonResignedEnrichedRef.current = true;
+      milestoneToEnrich = 'button-resigned-300';
     }
     setImpactSeq((seq) => seq + 1);
     setSessionImpacts(nextSessionImpacts);
@@ -407,6 +485,10 @@ export function App() {
       (smashModeRef.current && nextSessionImpacts === SMASH_CHECK_IN_MODAL_HITS - 3)
     ) {
       void loadCheckInModal();
+    } else if (!smashModeRef.current && nextSessionImpacts === COUNTER_OFFER_HITS - 3) {
+      void loadCounterOfferModal();
+    } else if (nextSessionImpacts === BUTTON_RESIGNED_HITS - 3) {
+      void loadButtonResignedModal();
     }
 
     // Normal mode 10x milestone: After the desk shatter animation settles, prompt for a reason to quit
@@ -440,12 +522,16 @@ export function App() {
       }, delayMs);
     }
 
-    // Normal mode 20x milestone: Fake HR Quick Sync calendar ping
-    const triggeredPing = smashModeRef.current
+    // Office pings: 20x Karen HR Quick Sync (normal mode) & 150x/200x+ Button OOO auto-reply
+    const suppressPings =
+      smashModeRef.current && nextSessionImpacts < SMASH_CHECK_IN_MODAL_HITS;
+    const triggeredPing = suppressPings
       ? null
       : getOfficePingForImpact(nextSessionImpacts, localeRef.current);
     if (triggeredPing) {
-      soundEngine.playOfficePing();
+      if (nextSessionImpacts !== BUTTON_OOO_HITS) {
+        soundEngine.playOfficePing();
+      }
       setActivePings((prev) => {
         const filtered = prev.filter((p) => p.id !== triggeredPing.id);
         return [...filtered.slice(-2), triggeredPing];
@@ -473,6 +559,8 @@ export function App() {
         reasonModalTimerRef.current = null;
       }
       setReasonModalOpen(false);
+      counterOfferOpenRef.current = false;
+      setCounterOfferOpen(false);
       clearAllPings();
       setSpice(4);
       setAutoEscalatedAt40(true);
@@ -528,11 +616,55 @@ export function App() {
         milestoneTimerRef.current = null;
       }
       setReasonModalOpen(false);
+      counterOfferOpenRef.current = false;
+      setCounterOfferOpen(false);
       clearAllPings();
       setCheckInFromSmash(false);
       setCheckInElapsedMs(Math.max(1000, now - firstImpactAtRef.current));
       soundEngine.playCheckInChime();
       setCheckInOpen(true);
+    }
+
+    // Normal mode 100x milestone: Insulting Corporate Retention Counter-Offer (1.5% + Pizza Party)
+    if (
+      !smashModeRef.current &&
+      nextSessionImpacts === COUNTER_OFFER_HITS &&
+      !counterOfferTriggeredRef.current
+    ) {
+      counterOfferTriggeredRef.current = true;
+      counterOfferOpenRef.current = true;
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
+      setReasonModalOpen(false);
+      clearAllPings();
+      soundEngine.playCounterOfferChime();
+      setCounterOfferOpen(true);
+    }
+
+    // 300x milestone: The button resigns on you, leaving an empty socket with an "I QUIT" note
+    if (
+      nextSessionImpacts === BUTTON_RESIGNED_HITS &&
+      !buttonResignedTriggeredRef.current
+    ) {
+      buttonResignedTriggeredRef.current = true;
+      buttonResignedOpenRef.current = true;
+      if (reasonModalTimerRef.current !== null) {
+        window.clearTimeout(reasonModalTimerRef.current);
+        reasonModalTimerRef.current = null;
+      }
+      if (milestoneTimerRef.current !== null) {
+        window.clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
+      setReasonModalOpen(false);
+      clearAllPings();
+      setButtonResignedOpen(true);
     }
 
     // Smash mode 100x milestone: Silent until 100x, then pop the Friend Share Card modal immediately
@@ -552,6 +684,8 @@ export function App() {
         milestoneTimerRef.current = null;
       }
       setReasonModalOpen(false);
+      counterOfferOpenRef.current = false;
+      setCounterOfferOpen(false);
       clearAllPings();
       const smashElapsedMs = Math.max(100, now - firstImpactAtRef.current);
       setCheckInFromSmash(true);
@@ -561,26 +695,49 @@ export function App() {
       setCheckInOpen(true);
     }
 
-    if (now - lastGlobalPressAtRef.current >= PRESS_SOCKET_COOLDOWN_MS) {
-      lastGlobalPressAtRef.current = now;
-      hasGlobalPressRef.current = true;
-      setOptimisticQuitDelta((d) => d + 1);
-      realtimeClientRef.current?.queuePress(culprit, milestoneToEnrich);
-    } else {
-      realtimeClientRef.current?.recordClickActivity();
-      if (milestoneToEnrich && hasGlobalPressRef.current) {
-        realtimeClientRef.current?.queueMilestone(milestoneToEnrich);
-      }
-    }
+    realtimeClientRef.current?.recordButtonPress(culprit, milestoneToEnrich, now);
   }, [clearAllPings, culprit, fired]);
 
   const handleResetDesk = useCallback(() => {
     deskHitsRef.current = 0;
+    buttonOooRef.current = false;
+    buttonResignedRef.current = false;
     setDeskHits(0);
     setImpactSeq(0);
     setButtonBroken(false);
     setButtonBurstSeq(0);
+    setButtonOoo(false);
+    setButtonResigned(false);
     soundEngine.playDeskReset();
+  }, []);
+
+  const handleAcceptButtonResignation = useCallback(() => {
+    buttonResignedOpenRef.current = false;
+    setButtonResignedOpen(false);
+  }, []);
+
+  const handleResetDeskFromResigned = useCallback(() => {
+    buttonResignedOpenRef.current = false;
+    setButtonResignedOpen(false);
+    handleResetDesk();
+  }, [handleResetDesk]);
+
+  const handleDeclineCounterOffer = useCallback(() => {
+    counterOfferOpenRef.current = false;
+    setCounterOfferOpen(false);
+  }, []);
+
+  const handleAcceptPizzaCounterOffer = useCallback(() => {
+    counterOfferOpenRef.current = false;
+    setCounterOfferOpen(false);
+    deskHitsRef.current = 0;
+    buttonOooRef.current = false;
+    setDeskHits(0);
+    setImpactSeq(0);
+    setButtonBroken(false);
+    setButtonBurstSeq(0);
+    setButtonOoo(false);
+    setPizzaAcceptedNotice(true);
   }, []);
 
   const handleEnvelopeHandoffStart = useCallback(() => {
@@ -617,7 +774,7 @@ export function App() {
   const handleSelectCulprit = useCallback((next: CulpritId | null) => {
     soundEngine.playChipToggle(next !== null);
     setCulprit(next);
-    if (next !== null && hasGlobalPressRef.current) {
+    if (next !== null) {
       realtimeClientRef.current?.queueCulprit(next);
     }
   }, []);
@@ -694,7 +851,7 @@ export function App() {
                     {t.hero.titleSuffix}
                   </h1>
 
-                  <OfficeWallClock />
+                  <OfficeWallClock sessionImpacts={sessionImpacts} />
                 </div>
 
                 <p
@@ -718,6 +875,9 @@ export function App() {
                 smashFinishedElapsedMs={smashFinishedElapsedMs}
                 buttonBroken={buttonBroken}
                 buttonBurstSeq={buttonBurstSeq}
+                buttonOoo={buttonOoo}
+                buttonOooReturnYear={buttonOooReturnYear}
+                buttonResigned={buttonResigned}
                 repeatCallout={repeatCallout}
                 onOpenCover={handleOpenCover}
                 onCloseCover={handleCloseCover}
@@ -725,9 +885,13 @@ export function App() {
                 onResetDesk={handleResetDesk}
               />
 
-              {/* BLOCK C: Rolling 24h Counter + Top Reasons + Live Dispatch Log */}
+              {/* BLOCK C: Rolling 24h + All-Time Counters + Top Reasons + Live Dispatch Log */}
               <EditorialTelemetry
                 wantToQuit24h={displayedQuit24h}
+                allTimePresses={displayedAllTimePresses}
+                localQuitSeq={realtime.localQuitSeq}
+                localHitSeq={realtime.localHitSeq}
+                hydrated={realtime.hydrated}
                 activeUsers={realtime.activeUsers}
                 lastSignalAt={realtime.lastSignalAt}
                 recentEvents={realtime.recentEvents}
@@ -841,6 +1005,29 @@ export function App() {
             onClose={handleCloseCheckIn}
             onOpenUnhingedDraft={handleOpenUnhingedFromCheckIn}
             onResetDesk={handleResetDeskFromCheckIn}
+          />
+        </Suspense>
+      )}
+
+      {/* Hidden 100x Insulting Corporate Retention Counter-Offer Modal (lazy-loaded) */}
+      {counterOfferOpen && (
+        <Suspense fallback={null}>
+          <CounterOfferModal
+            open={counterOfferOpen}
+            onDecline={handleDeclineCounterOffer}
+            onAcceptPizza={handleAcceptPizzaCounterOffer}
+          />
+        </Suspense>
+      )}
+
+      {/* Hidden 300x Hardware Resignation Letter Modal (lazy-loaded) */}
+      {buttonResignedOpen && (
+        <Suspense fallback={null}>
+          <ButtonResignedModal
+            open={buttonResignedOpen}
+            yourName={localState.lastFields.yourName}
+            onAcceptResignation={handleAcceptButtonResignation}
+            onResetDesk={handleResetDeskFromResigned}
           />
         </Suspense>
       )}

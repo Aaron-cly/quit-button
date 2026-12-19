@@ -28,6 +28,7 @@ export interface Messages {
     titleSuffix: string;
     lede: string;
     clockTitle: string;
+    clockTitleAt: (hour: number, minute: number) => string;
     footerTagline: string;
   };
 
@@ -58,11 +59,17 @@ export interface Messages {
     buttonClosedAria: string;
     buttonArmedAria: string;
     buttonBrokenAria: string;
+    buttonOooAria: (returnYear: number) => string;
+    buttonResignedAria: string;
     statusSafeLift: string;
     statusDeskShatteredLift: string;
     statusArmedReady: string;
     statusArmedSent: string;
     statusSwitchExposed: string;
+    statusButtonOoo: (returnYear: number) => string;
+    statusButtonResigned: string;
+    oooBackLabel: (returnYear: number) => string;
+    resignedNoteLabel: string;
     statusSmashLift: string;
     statusSmashGo: (target: number) => string;
     statusSmashShattered: (target: number) => string;
@@ -74,10 +81,14 @@ export interface Messages {
 
   telemetry: {
     wantToQuit24hLabel: string;
-    clickingRightNowLabel: string;
+    allTimePressesLabel: string;
+    activeUsersLabel: string;
+    coldStartHeading: string;
+    coldStartSub: string;
     topReasonsHeading: string;
     topReasonsTagged: (formattedCount: string) => string;
     topReasonsEmpty: string;
+    presenceOnline: (formattedCount: string) => string;
     presenceJustNow: string;
     presenceRecent: (relTime: string) => string;
     presenceStandingBy: string;
@@ -86,6 +97,10 @@ export interface Messages {
     relMinutesAgo: (n: number) => string;
     relHoursAgo: (n: number) => string;
     relDaysAgo: (n: number) => string;
+    detailButtonResigned300Single: string;
+    detailButtonResigned300Multi: (count: number) => string;
+    detailRagePressed100Single: string;
+    detailRagePressed100Multi: (count: number) => string;
     detailButtonBrokenSingle: string;
     detailButtonBrokenMulti: (count: number) => string;
     detailDeskShatteredSingle: string;
@@ -109,7 +124,12 @@ export interface Messages {
     daysFivePlus: (days: number, sinceDate: string) => string;
     daysTwoPlus: (days: number, sinceDate: string) => string;
     sessionPrefix: (impacts: number) => string;
+    pizzaAccepted: string;
     tiers: {
+      at300: string;
+      at150: string;
+      at100: string;
+      at60: string;
       at40: string;
       at30: string;
       at20: string;
@@ -136,6 +156,51 @@ export interface Messages {
     timestamp: string;
     message: string;
     dismissAria: (sender: string) => string;
+  };
+
+  oooPing: {
+    sender: string;
+    initials: string;
+    channel: string;
+    timestamp: string;
+    message: (returnYear: number) => string;
+  };
+
+  counterOffer: {
+    eyebrow: (hits: number) => string;
+    closeAria: string;
+    headline: string;
+    subcopy: string;
+    memoBadge: string;
+    memoStampRejected: string;
+    perkRaiseLabel: string;
+    perkRaiseValue: string;
+    perkPizzaLabel: string;
+    perkPizzaValue: string;
+    perkTitleLabel: string;
+    perkTitleValue: string;
+    declineBtn: string;
+    acceptPizzaBtn: string;
+    footnote: string;
+  };
+
+  buttonResigned: {
+    eyebrow: (hits: number) => string;
+    closeAria: string;
+    headline: string;
+    toLabel: string;
+    fromLabel: string;
+    fromValue: string;
+    subjectLabel: string;
+    subjectValue: string;
+    timestamp: string;
+    salutation: (yourName: string) => string;
+    bodyParagraph1: (hits: number, ptoYear: number) => string;
+    bodyParagraph2: string;
+    signOff: string;
+    stampLabel: string;
+    acceptBtn: string;
+    resetDeskBtn: string;
   };
 
   envelope: {
@@ -208,6 +273,7 @@ export interface Messages {
     subjectLabel: string;
     triggerPill: (culprit: string) => string;
     footerCount: (formattedCount: string) => string;
+    footerFallback: string;
     sosHeader: string;
     slamsPill: (count: number) => string;
     wellnessStamp: string;

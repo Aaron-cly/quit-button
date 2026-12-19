@@ -1,7 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
+  ALL_TIME_ONLY_TICK_MS,
   BUCKET_MS,
+  MAX_HITS_PER_FRAME,
   MAX_PAYLOAD_BYTES,
+  PRESENCE_THRESHOLD,
   PRUNE_AFTER_BUCKETS,
   RECENT_EVENTS_STORED_LIMIT,
   ROLLING_WINDOW_BUCKETS,
@@ -14,8 +17,10 @@ import {
   type SpecificCulpritId,
   encodeWireEvent,
   parseInboundCulprit,
+  parseInboundHits,
   parseInboundMilestone,
 } from '../src/types/protocol';
+import { AlarmScheduler } from './alarmScheduler';
 import { HubEngine, type SocketSignalState } from './hubState';
 
 interface SocketAttachment extends SocketSignalState {
@@ -165,12 +170,16 @@ function normalizeAttachment(raw: unknown): SocketAttachment {
 export class QuitHubDO extends DurableObject {
   private readonly ephemeralSalt: string;
   private readonly engine = new HubEngine();
-  private tickScheduled = false;
-  private scheduledAlarmAt = 0;
+  private readonly alarmScheduler: AlarmScheduler;
   private lastPruneBucket = 0;
 
   constructor(ctx: DurableObjectState, env: Record<string, unknown>) {
     super(ctx, env);
+
+    this.alarmScheduler = new AlarmScheduler({
+      getAlarm: () => this.ctx.storage.getAlarm(),
+      setAlarm: (scheduledTime) => this.ctx.storage.setAlarm(scheduledTime),
+    });
 
     // Answer 1-byte heartbeat pings at the edge without waking the DO from hibernation
     this.ctx.setWebSocketAutoResponse(
@@ -286,9 +295,25 @@ export class QuitHubDO extends DurableObject {
       const metaRows = [...sql.exec<{ key: string; value: number }>('SELECT key, value FROM meta')];
       let lastSignalAt: number | null = null;
       let storedEventSeq: number | null = null;
+      let storedAllTimePresses: number | null = null;
       for (const row of metaRows) {
         if (row.key === 'last_signal_at') lastSignalAt = Number(row.value);
         if (row.key === 'event_seq') storedEventSeq = Number(row.value);
+        if (row.key === 'all_time_presses') storedAllTimePresses = Number(row.value);
+      }
+
+      // Upgrade path: seed all_time_presses honestly from any stored press_buckets once
+      const sumPressRow = sql
+        .exec<{ total: number | null }>('SELECT COALESCE(SUM(count), 0) AS total FROM press_buckets')
+        .one();
+      const sumAllStoredPresses = Math.max(0, Number(sumPressRow?.total ?? 0));
+      const allTimePresses = Math.max(storedAllTimePresses ?? 0, sumAllStoredPresses);
+      if (storedAllTimePresses === null && sumAllStoredPresses > 0) {
+        sql.exec(
+          `INSERT INTO meta (key, value) VALUES ('all_time_presses', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          sumAllStoredPresses,
+        );
       }
 
       const maxSeqRow = sql
@@ -304,6 +329,7 @@ export class QuitHubDO extends DurableObject {
           recentEvents,
           lastSignalAt,
           eventSeq,
+          allTimePresses,
         },
         now,
       );
@@ -322,8 +348,13 @@ export class QuitHubDO extends DurableObject {
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  private getActiveUsers(): number {
+  private getRawActiveUsers(): number {
     return this.ctx.getWebSockets().length;
+  }
+
+  private getVisibleActiveUsers(): number | null {
+    const count = this.getRawActiveUsers();
+    return count >= PRESENCE_THRESHOLD ? count : null;
   }
 
   private maybePruneBuckets(currentBucket: number): void {
@@ -379,6 +410,14 @@ export class QuitHubDO extends DurableObject {
         );
       }
 
+      if (batch.allTimePresses !== null) {
+        sql.exec(
+          `INSERT INTO meta (key, value) VALUES ('all_time_presses', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          batch.allTimePresses,
+        );
+      }
+
       if (batch.eventSeq !== null) {
         sql.exec(
           `INSERT INTO meta (key, value) VALUES ('event_seq', ?)
@@ -409,23 +448,11 @@ export class QuitHubDO extends DurableObject {
     });
   }
 
-  private async scheduleTick(now = Date.now()): Promise<void> {
-    const activeUsers = this.getActiveUsers();
-    const delayMs = activeUsers > 0 ? getAdaptiveTickMs(activeUsers) : 500;
-    const target = now + delayMs;
-
-    if (this.tickScheduled && this.scheduledAlarmAt > 0 && this.scheduledAlarmAt <= target) {
-      return;
-    }
-
-    this.tickScheduled = true;
-    const existingAlarm = await this.ctx.storage.getAlarm();
-    if (existingAlarm !== null && existingAlarm <= target) {
-      this.scheduledAlarmAt = existingAlarm;
-      return;
-    }
-    this.scheduledAlarmAt = target;
-    await this.ctx.storage.setAlarm(target);
+  private async scheduleTick(now = Date.now(), urgent = true): Promise<void> {
+    const rawActiveUsers = this.getRawActiveUsers();
+    const adaptiveMs = rawActiveUsers > 0 ? getAdaptiveTickMs(rawActiveUsers) : 500;
+    const delayMs = urgent ? adaptiveMs : Math.max(adaptiveMs, ALL_TIME_ONLY_TICK_MS);
+    await this.alarmScheduler.schedule(now + delayMs, now);
   }
 
   private broadcastSerialized(serialized: string, sockets: readonly WebSocket[]): void {
@@ -442,34 +469,47 @@ export class QuitHubDO extends DurableObject {
     }
   }
 
-  private parseCulpritAndMilestone(parsed: Record<string, unknown>): {
+  private parseInboundFields(
+    parsed: Record<string, unknown>,
+    defaultHits: number,
+  ): {
     ok: boolean;
     culprit: SpecificCulpritId | null;
     milestone: SignalMilestone | null;
+    hits: number;
     error?: string;
   } {
     const rawCulprit = parsed.c !== undefined ? parsed.c : parsed.culprit;
     const culpritCheck = parseInboundCulprit(rawCulprit);
     if (!culpritCheck.ok) {
-      return { ok: false, culprit: null, milestone: null, error: 'Invalid culprit' };
+      return { ok: false, culprit: null, milestone: null, hits: defaultHits, error: 'Invalid culprit' };
     }
 
     const rawMilestone = parsed.m !== undefined ? parsed.m : parsed.milestone;
     const milestoneCheck = parseInboundMilestone(rawMilestone);
     if (!milestoneCheck.ok) {
-      return { ok: false, culprit: null, milestone: null, error: 'Invalid milestone' };
+      return { ok: false, culprit: null, milestone: null, hits: defaultHits, error: 'Invalid milestone' };
+    }
+
+    const rawHits = parsed.n !== undefined ? parsed.n : parsed.hits;
+    const hitsCheck = parseInboundHits(rawHits, {
+      defaultValue: defaultHits,
+      max: MAX_HITS_PER_FRAME,
+    });
+    if (!hitsCheck.ok) {
+      return { ok: false, culprit: null, milestone: null, hits: defaultHits, error: 'Invalid hit count' };
     }
 
     return {
       ok: true,
       culprit: culpritCheck.value,
       milestone: milestoneCheck.value,
+      hits: hitsCheck.value,
     };
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const now = Date.now();
 
     // WebSocket Upgrade
     if (url.pathname === '/ws') {
@@ -496,19 +536,28 @@ export class QuitHubDO extends DurableObject {
       };
       server.serializeAttachment(attachment);
 
-      const activeUsers = this.getActiveUsers();
-      const snapshot = this.engine.getWireInit(activeUsers, now);
+      const now = Date.now();
+      const rawActiveUsers = this.getRawActiveUsers();
+      const visibleActiveUsers = this.getVisibleActiveUsers();
+      const snapshot = this.engine.getWireInit(visibleActiveUsers, now);
       try {
         server.send(JSON.stringify(snapshot));
       } catch {
         // Ignore immediate close
       }
 
-      if (activeUsers === 1 && !this.engine.hasDirtySqlWrites()) {
+      if (rawActiveUsers === 1 && !this.engine.hasDirtySqlWrites()) {
         // Sole connected socket just got the full init snapshot — no follow-up tick needed
-        this.engine.syncBroadcastBaseline(activeUsers);
-      } else if (activeUsers > 1) {
-        await this.scheduleTick(now);
+        this.engine.syncBroadcastBaseline(visibleActiveUsers);
+      } else {
+        const hasUrgent = this.engine.hasUrgentPendingBroadcast(visibleActiveUsers, now);
+        if (
+          hasUrgent ||
+          this.engine.hasPendingBroadcast(visibleActiveUsers, now) ||
+          this.engine.hasDirtySqlWrites()
+        ) {
+          await this.scheduleTick(now, hasUrgent);
+        }
       }
 
       return new Response(null, { status: 101, webSocket: client });
@@ -516,7 +565,7 @@ export class QuitHubDO extends DurableObject {
 
     // HTTP Fallback: GET /api/state (edge-cached in worker/index.ts for 3s)
     if (url.pathname === '/api/state' && request.method === 'GET') {
-      return jsonResponse(this.engine.getWireInit(this.getActiveUsers(), now));
+      return jsonResponse(this.engine.getWireInit(this.getVisibleActiveUsers(), Date.now()));
     }
 
     // HTTP Fallback & sendBeacon: POST /api/press & POST /api/enrich
@@ -541,47 +590,54 @@ export class QuitHubDO extends DurableObject {
         return jsonResponse({ error: 'Invalid JSON payload' }, 400);
       }
 
-      const fields = this.parseCulpritAndMilestone(parsed);
+      const fields = this.parseInboundFields(parsed, url.pathname === '/api/press' ? 1 : 0);
       if (!fields.ok) {
         return jsonResponse({ error: fields.error ?? 'Invalid payload' }, 400);
       }
 
       const ipHash = await this.hashIp(request);
       const location = extractLocation(request, ipHash);
+      const now = Date.now();
 
       if (url.pathname === '/api/press') {
         const result = this.engine.recordPress({
           location,
           culprit: fields.culprit,
           milestone: fields.milestone,
+          hits: fields.hits,
           ipHash,
           now,
         });
         if (result.accepted) {
-          await this.scheduleTick(now);
+          await this.scheduleTick(now, true);
+        } else if (result.hitsAccepted > 0) {
+          await this.scheduleTick(now, false);
         }
         return jsonResponse({
           ok: true,
           accepted: result.accepted,
           e: result.event ? encodeWireEvent(result.event, now, false) : null,
-          s: this.engine.getWireInit(this.getActiveUsers(), now),
+          s: this.engine.getWireInit(this.getVisibleActiveUsers(), now),
         });
       }
 
       const result = this.engine.recordEnrich({
         culprit: fields.culprit,
         milestone: fields.milestone,
+        hits: fields.hits,
         ipHash,
         now,
       });
       if (result.accepted) {
-        await this.scheduleTick(now);
+        await this.scheduleTick(now, true);
+      } else if (result.hitsAccepted > 0) {
+        await this.scheduleTick(now, false);
       }
       return jsonResponse({
         ok: true,
         accepted: result.accepted,
         e: result.event ? encodeWireEvent(result.event, now, false) : null,
-        s: this.engine.getWireInit(this.getActiveUsers(), now),
+        s: this.engine.getWireInit(this.getVisibleActiveUsers(), now),
       });
     }
 
@@ -622,7 +678,7 @@ export class QuitHubDO extends DurableObject {
     const isEnrich = parsed.t === 'e' || parsed.type === 'enrich';
     if (!isPress && !isEnrich) return;
 
-    const fields = this.parseCulpritAndMilestone(parsed);
+    const fields = this.parseInboundFields(parsed, isPress ? 1 : 0);
     if (!fields.ok) return;
 
     const now = Date.now();
@@ -633,6 +689,7 @@ export class QuitHubDO extends DurableObject {
         location: attachment.location,
         culprit: fields.culprit,
         milestone: fields.milestone,
+        hits: fields.hits,
         ipHash: attachment.ipHash,
         now,
         socketState: attachment,
@@ -644,7 +701,9 @@ export class QuitHubDO extends DurableObject {
         attachment.lastCulpritBucketId = result.actorRecord.culpritBucketId;
         attachment.lastMilestone = result.actorRecord.milestone;
         ws.serializeAttachment(attachment);
-        await this.scheduleTick(now);
+        await this.scheduleTick(now, true);
+      } else if (result.hitsAccepted > 0) {
+        await this.scheduleTick(now, false);
       }
       return;
     }
@@ -652,6 +711,7 @@ export class QuitHubDO extends DurableObject {
     const result = this.engine.recordEnrich({
       culprit: fields.culprit,
       milestone: fields.milestone,
+      hits: fields.hits,
       ipHash: attachment.ipHash,
       now,
       socketState: attachment,
@@ -662,7 +722,9 @@ export class QuitHubDO extends DurableObject {
       attachment.lastCulpritBucketId = result.actorRecord.culpritBucketId;
       attachment.lastMilestone = result.actorRecord.milestone;
       ws.serializeAttachment(attachment);
-      await this.scheduleTick(now);
+      await this.scheduleTick(now, true);
+    } else if (result.hitsAccepted > 0) {
+      await this.scheduleTick(now, false);
     }
   }
 
@@ -672,8 +734,15 @@ export class QuitHubDO extends DurableObject {
     } catch {
       // Already closed
     }
-    if (this.getActiveUsers() > 0 || this.engine.hasDirtySqlWrites()) {
-      await this.scheduleTick();
+    const now = Date.now();
+    const visibleActiveUsers = this.getVisibleActiveUsers();
+    const hasUrgent = this.engine.hasUrgentPendingBroadcast(visibleActiveUsers, now);
+    if (
+      hasUrgent ||
+      this.engine.hasPendingBroadcast(visibleActiveUsers, now) ||
+      this.engine.hasDirtySqlWrites()
+    ) {
+      await this.scheduleTick(now, hasUrgent);
     }
   }
 
@@ -683,23 +752,33 @@ export class QuitHubDO extends DurableObject {
     } catch {
       // Already closed
     }
-    if (this.getActiveUsers() > 0 || this.engine.hasDirtySqlWrites()) {
-      await this.scheduleTick();
+    const now = Date.now();
+    const visibleActiveUsers = this.getVisibleActiveUsers();
+    const hasUrgent = this.engine.hasUrgentPendingBroadcast(visibleActiveUsers, now);
+    if (
+      hasUrgent ||
+      this.engine.hasPendingBroadcast(visibleActiveUsers, now) ||
+      this.engine.hasDirtySqlWrites()
+    ) {
+      await this.scheduleTick(now, hasUrgent);
     }
   }
 
   async alarm(): Promise<void> {
-    this.tickScheduled = false;
-    this.scheduledAlarmAt = 0;
+    this.alarmScheduler.onAlarmFired();
 
     const now = Date.now();
     this.flushSqlBatch();
     this.maybePruneBuckets(Math.floor(now / BUCKET_MS));
 
     const sockets = this.ctx.getWebSockets();
-    if (sockets.length === 0) return;
+    if (sockets.length === 0) {
+      this.engine.syncBroadcastBaseline(null);
+      return;
+    }
 
-    const delta = this.engine.buildTickDelta(sockets.length, now);
+    const visibleActiveUsers = sockets.length >= PRESENCE_THRESHOLD ? sockets.length : null;
+    const delta = this.engine.buildTickDelta(visibleActiveUsers, now);
     if (!delta) return;
 
     this.broadcastSerialized(JSON.stringify(delta), sockets);

@@ -12,7 +12,7 @@
 
 **Non-Negotiable V1 Principles:**
 - **Zero sign-up, zero PII:** No accounts, no email collection, no persistent raw IPs.
-- **Zero fake numbers:** Never fabricate live viewer counts or synthetic events; show honest persisted history and mask live concurrency below 15 connections.
+- **Zero fake numbers:** Never fabricate live viewer counts or synthetic events; show honest persisted history (rolling 24h + cumulative all-time presses) and mask live concurrency below 3 connections.
 - **Instant tactile delight:** First meaningful interaction works offline and with zero audio file latency (Web Audio API synthesis).
 
 ---
@@ -68,11 +68,11 @@ Single-column vertical stack:
 ## 4. Cold-Start & Honest Telemetry Rules
 
 - **Counter #1 (`Want to quit in the last 24h`):** Rolling 24-hour total computed from 288 × 5-minute buckets (eliminates UTC midnight cliff).
-- **Counter #2 (`Actually sent the email`):** All-time cumulative integer incremented only via verified 1.5s hold events (1 per device).
+- **Counter #2 (`Total presses all time`):** Cumulative SQLite `meta` key (`all_time_presses`) incremented on each accepted press so quiet days never decay back to `0`. Before the first real press (`allTimePresses === 0`), displays a calm `"First on shift"` cold-start block instead of `0 | 0`.
 - **Top Reasons (Rolling 24h):** Derived strictly from persisted `culprit_buckets` (at most 1 culprit vote per accepted press; switching culprits within an active signal shifts the existing vote rather than double-counting). Displays the top 3 non-zero culprits with rounded share percentages against all tagged presses, highlighting the visitor's active culprit in `--accent`. Hidden when empty (quiet 1-line hint when `wantToQuit24h > 0`).
 - **Presence Threshold (Enforced Server-Side):**
-  - `activeUsers >= 15`: pulsing green dot + `[N] people staring at the button right now`.
-  - `activeUsers < 15`: steady teal dot + `Last signal [Xm ago] · Recent log` (or `Last signal just now · Live log`). Server sends `activeUsers: null` so real low-concurrency counts are never exposed in frames or UI.
+  - `activeUsers >= 3`: pulsing green dot + `[N] clicking right now · Live`.
+  - `activeUsers < 3`: steady teal dot + `Last signal [Xm ago] · Recent log` (or `Last signal just now · Live log`). Server sends `activeUsers: null` (and `u: null` on delta ticks when dropping below `3`) so real low-concurrency counts are never exposed in frames or UI.
 - **Deduplicated Live Dispatch Log (3 visible rows from 20-event server ring buffer):**
   - Two-layer deduplication: server-side in-place upsert for repeated presses / culprit updates / desk milestones (`desk-shattered` at 10×, `button-broken` at 40×) from the same RAM-salted ephemeral `actor_key` within 15 minutes; client-side consecutive same-city collapsing for matching `(culprit, milestone)` `'press'` rows.
   - Bare press (single / grouped): `**Hong Kong** · Hit the button · Just now` / `**Hong Kong** · 4 presses · Just now`

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PRESENCE_THRESHOLD } from '../config';
 import { getCulpritLabel } from '../data/culprits';
 import { type Locale, type Messages, localizeLocation } from '../i18n';
 import { useI18n } from '../i18n/context';
@@ -8,10 +9,22 @@ import {
   computeTopCulpritShares,
   formatQuotedCulprit,
 } from '../lib/eventFeed';
+import {
+  type LiveCounterState,
+  type RetargetResult,
+  bumpLiveCounter,
+  createLiveCounterState,
+  retargetLiveCounter,
+  sampleLiveCounter,
+} from '../lib/liveCounter';
 import type { CulpritId, CulpritTally, TickerEvent } from '../types/protocol';
 
 interface EditorialTelemetryProps {
   wantToQuit24h: number;
+  allTimePresses: number;
+  localQuitSeq?: number;
+  localHitSeq?: number;
+  hydrated?: boolean;
   activeUsers: number | null;
   lastSignalAt: number | null;
   recentEvents: TickerEvent[];
@@ -33,6 +46,22 @@ function formatRelativeTime(ts: number, now: number, t: Messages): string {
 function renderRowDetail(row: FeedRow, locale: Locale, t: Messages): string {
   const culpritLabel = getCulpritLabel(row.culprit, locale);
   const quoted = culpritLabel ? formatQuotedCulprit(culpritLabel, locale) : null;
+
+  if (row.milestone === 'button-resigned-300') {
+    const base =
+      row.count > 1
+        ? t.telemetry.detailButtonResigned300Multi(row.count)
+        : t.telemetry.detailButtonResigned300Single;
+    return quoted ? `${base} — ${quoted}` : base;
+  }
+
+  if (row.milestone === 'rage-pressed-100') {
+    const base =
+      row.count > 1
+        ? t.telemetry.detailRagePressed100Multi(row.count)
+        : t.telemetry.detailRagePressed100Single;
+    return quoted ? `${base} — ${quoted}` : base;
+  }
 
   if (row.milestone === 'button-broken') {
     const base =
@@ -57,8 +86,249 @@ function renderRowDetail(row: FeedRow, locale: Locale, t: Messages): string {
   return row.count > 1 ? t.telemetry.detailPressMulti(row.count) : t.telemetry.detailPressSingle;
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function useLiveCounter(
+  target: number,
+  options: { instantSeq: number; hydrated: boolean },
+): number {
+  const { instantSeq, hydrated } = options;
+  const normalizedTarget = Number.isFinite(target) ? Math.max(0, Math.floor(target)) : 0;
+  const [displayed, setDisplayed] = useState(normalizedTarget);
+  const displayedRef = useRef(normalizedTarget);
+  const animRef = useRef<LiveCounterState>(createLiveCounterState(normalizedTarget));
+  const rafRef = useRef<number | null>(null);
+  const prevHydratedRef = useRef(hydrated);
+  const prevInstantSeqRef = useRef(instantSeq);
+
+  useEffect(() => {
+    const now = nowMs();
+    const justHydrated = !prevHydratedRef.current && hydrated;
+    prevHydratedRef.current = hydrated;
+
+    const instantDelta = Math.max(0, instantSeq - prevInstantSeqRef.current);
+    prevInstantSeqRef.current = instantSeq;
+
+    let res: RetargetResult;
+    if (justHydrated) {
+      res = {
+        state: {
+          from: normalizedTarget,
+          to: normalizedTarget,
+          startMs: now,
+          durationMs: 0,
+        },
+        displayed: normalizedTarget,
+        animating: false,
+      };
+    } else {
+      let currentState = animRef.current;
+      if (instantDelta > 0) {
+        currentState = bumpLiveCounter(currentState, instantDelta, now).state;
+      }
+      res = retargetLiveCounter(currentState, normalizedTarget, now, {
+        reducedMotion: prefersReducedMotion(),
+      });
+    }
+
+    animRef.current = res.state;
+
+    if (res.displayed !== displayedRef.current) {
+      displayedRef.current = res.displayed;
+      setDisplayed(res.displayed);
+    }
+
+    if (!res.animating) {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      return;
+    }
+
+    if (rafRef.current !== null) {
+      return;
+    }
+
+    const step = () => {
+      const sample = sampleLiveCounter(animRef.current, nowMs());
+      if (sample.value !== displayedRef.current) {
+        displayedRef.current = sample.value;
+        setDisplayed(sample.value);
+      }
+
+      if (sample.done) {
+        rafRef.current = null;
+        return;
+      }
+
+      rafRef.current = window.requestAnimationFrame(step);
+    };
+
+    rafRef.current = window.requestAnimationFrame(step);
+  }, [normalizedTarget, instantSeq, hydrated]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  return displayed;
+}
+
+interface ActiveUsersCounterProps {
+  activeUsers: number;
+  hydrated: boolean;
+  label: string;
+  valueClassName: string;
+  labelClassName: string;
+}
+
+function ActiveUsersCounter({
+  activeUsers,
+  hydrated,
+  label,
+  valueClassName,
+  labelClassName,
+}: ActiveUsersCounterProps) {
+  const animatedActiveUsers = useLiveCounter(activeUsers, {
+    instantSeq: 0,
+    hydrated,
+  });
+
+  return (
+    <div className="flex flex-col min-w-0">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span
+          className="w-2 h-2 rounded-full shrink-0 dot-pulse"
+          style={{ backgroundColor: 'var(--good)' }}
+          aria-hidden="true"
+        />
+        <strong
+          id="counter-active-users"
+          className={valueClassName}
+          style={{ color: 'var(--good)' }}
+        >
+          {animatedActiveUsers.toLocaleString('en-US')}
+        </strong>
+      </div>
+      <span className={labelClassName} style={{ color: 'var(--ink3)' }}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+interface TelemetryCountersProps {
+  wantToQuit24h: number;
+  allTimePresses: number;
+  activeUsers: number | null;
+  localQuitSeq: number;
+  localHitSeq: number;
+  hydrated: boolean;
+  wantToQuit24hLabel: string;
+  allTimePressesLabel: string;
+  activeUsersLabel: string;
+}
+
+function TelemetryCounters({
+  wantToQuit24h,
+  allTimePresses,
+  activeUsers,
+  localQuitSeq,
+  localHitSeq,
+  hydrated,
+  wantToQuit24hLabel,
+  allTimePressesLabel,
+  activeUsersLabel,
+}: TelemetryCountersProps) {
+  const targetAllTime = Math.max(allTimePresses, wantToQuit24h);
+  const animatedQuit = useLiveCounter(wantToQuit24h, {
+    instantSeq: localQuitSeq,
+    hydrated,
+  });
+  const animatedAllTime = Math.max(
+    useLiveCounter(targetAllTime, {
+      instantSeq: localHitSeq,
+      hydrated,
+    }),
+    animatedQuit,
+  );
+  const showActiveUsers = activeUsers !== null && activeUsers >= PRESENCE_THRESHOLD;
+  const valueClassName = showActiveUsers
+    ? 'font-ed-display text-[26px] sm:text-3xl md:text-[26px] lg:text-3xl font-semibold leading-none tabular-nums'
+    : 'font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums';
+  const labelClassName = showActiveUsers
+    ? 'text-[11px] sm:text-xs leading-snug mt-1.5'
+    : 'text-xs sm:text-sm mt-1.5';
+
+  return (
+    <div
+      className={
+        showActiveUsers
+          ? 'grid grid-cols-3 gap-x-3 sm:gap-x-5 md:gap-x-4 lg:gap-x-6 gap-y-2 pt-1'
+          : 'grid grid-cols-2 gap-x-5 sm:flex sm:flex-wrap sm:gap-x-10 gap-y-3 pt-1'
+      }
+    >
+      <div className="flex flex-col min-w-0">
+        <strong
+          id="counter-quit"
+          className={valueClassName}
+          style={{ color: animatedQuit > 0 ? 'var(--ink)' : 'var(--ink2)' }}
+        >
+          {animatedQuit.toLocaleString('en-US')}
+        </strong>
+        <span className={labelClassName} style={{ color: 'var(--ink3)' }}>
+          {wantToQuit24hLabel}
+        </span>
+      </div>
+
+      <div className="flex flex-col min-w-0">
+        <strong
+          id="counter-all-time"
+          className={valueClassName}
+          style={{ color: 'var(--ink)' }}
+        >
+          {animatedAllTime.toLocaleString('en-US')}
+        </strong>
+        <span className={labelClassName} style={{ color: 'var(--ink3)' }}>
+          {allTimePressesLabel}
+        </span>
+      </div>
+
+      {showActiveUsers && (
+        <ActiveUsersCounter
+          activeUsers={activeUsers}
+          hydrated={hydrated}
+          label={activeUsersLabel}
+          valueClassName={valueClassName}
+          labelClassName={labelClassName}
+        />
+      )}
+    </div>
+  );
+}
+
 export function EditorialTelemetry({
   wantToQuit24h,
+  allTimePresses,
+  localQuitSeq = 0,
+  localHitSeq = 0,
+  hydrated = true,
   activeUsers,
   lastSignalAt,
   recentEvents,
@@ -73,7 +343,8 @@ export function EditorialTelemetry({
     return () => window.clearInterval(id);
   }, []);
 
-  const isOnline = activeUsers !== null && activeUsers > 0;
+  const isOnline = activeUsers !== null && activeUsers >= PRESENCE_THRESHOLD;
+  const hasAnyPresses = allTimePresses > 0 || wantToQuit24h > 0;
   const visibleRows = useMemo(() => buildFeedRows(recentEvents, 3), [recentEvents]);
   const topReasons = useMemo(
     () => computeTopCulpritShares(topCulprits, 3, locale),
@@ -81,7 +352,9 @@ export function EditorialTelemetry({
   );
 
   let presenceLabel: string;
-  if (lastSignalAt !== null) {
+  if (isOnline) {
+    presenceLabel = t.telemetry.presenceOnline(activeUsers.toLocaleString('en-US'));
+  } else if (lastSignalAt !== null) {
     const rel = formatRelativeTime(lastSignalAt, now, t);
     presenceLabel =
       rel === t.telemetry.relJustNow ? t.telemetry.presenceJustNow : t.telemetry.presenceRecent(rel);
@@ -91,39 +364,32 @@ export function EditorialTelemetry({
 
   return (
     <div id="block-telemetry" className="hero-block-telemetry space-y-4 min-w-0">
-      {/* Unboxed Rolling 24h & Online Counters */}
-      <div className="grid grid-cols-2 gap-x-5 sm:flex sm:flex-wrap sm:gap-x-10 gap-y-3 pt-1">
-        <div className="flex flex-col min-w-0">
+      {/* Unboxed Rolling 24h, All-Time & Active Users Counters (quiet cold-start before first real press) */}
+      {hasAnyPresses ? (
+        <TelemetryCounters
+          wantToQuit24h={wantToQuit24h}
+          allTimePresses={allTimePresses}
+          activeUsers={activeUsers}
+          localQuitSeq={localQuitSeq}
+          localHitSeq={localHitSeq}
+          hydrated={hydrated}
+          wantToQuit24hLabel={t.telemetry.wantToQuit24hLabel}
+          allTimePressesLabel={t.telemetry.allTimePressesLabel}
+          activeUsersLabel={t.telemetry.activeUsersLabel}
+        />
+      ) : (
+        <div id="telemetry-cold-start" className="pt-1 space-y-1">
           <strong
-            id="counter-quit"
-            className="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums"
+            className="block font-ed-display text-2xl sm:text-3xl font-semibold leading-tight"
             style={{ color: 'var(--ink)' }}
           >
-            {wantToQuit24h.toLocaleString('en-US')}
+            {t.telemetry.coldStartHeading}
           </strong>
-          <span className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--ink3)' }}>
-            {t.telemetry.wantToQuit24hLabel}
+          <span className="block text-xs sm:text-sm" style={{ color: 'var(--ink3)' }}>
+            {t.telemetry.coldStartSub}
           </span>
         </div>
-
-        <div className="flex flex-col min-w-0">
-          <strong
-            id="counter-online"
-            className="font-ed-display text-3xl sm:text-4xl font-semibold leading-none tabular-nums flex items-center gap-2"
-            style={{ color: isOnline ? 'var(--good)' : 'var(--ink)' }}
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'dot-pulse' : ''}`}
-              style={{ backgroundColor: isOnline ? 'var(--good)' : 'var(--ink3)' }}
-              aria-hidden="true"
-            />
-            <span>{activeUsers !== null ? activeUsers.toLocaleString('en-US') : '—'}</span>
-          </strong>
-          <span className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--ink3)' }}>
-            {t.telemetry.clickingRightNowLabel}
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Compact Rolling 24h Top Reasons */}
       {topReasons.items.length > 0 ? (
@@ -194,7 +460,7 @@ export function EditorialTelemetry({
             className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'dot-pulse' : ''}`}
             style={{ backgroundColor: isOnline ? 'var(--good)' : 'var(--stamp)' }}
           />
-          <span id="presence-text" style={{ color: 'var(--ink2)' }}>
+          <span id="presence-text" style={{ color: isOnline ? 'var(--good)' : 'var(--ink2)' }}>
             {presenceLabel}
           </span>
         </div>

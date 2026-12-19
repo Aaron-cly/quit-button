@@ -3,6 +3,9 @@ import {
   BUCKET_MS,
   ENRICH_IP_MAX_IN_WINDOW,
   ENRICH_IP_WINDOW_MS,
+  HITS_IP_MAX_IN_WINDOW,
+  HITS_IP_WINDOW_MS,
+  MAX_HITS_PER_FRAME,
   MAX_TICK_EVENTS,
   PRESS_IP_MAX_IN_WINDOW,
   PRESS_IP_WINDOW_MS,
@@ -58,6 +61,7 @@ export interface HydratedHubData {
   }>;
   lastSignalAt: number | null;
   eventSeq: number;
+  allTimePresses?: number;
 }
 
 export interface SqlFlushBatch {
@@ -65,6 +69,7 @@ export interface SqlFlushBatch {
   culpritBuckets: Array<{ bucketId: number; culprit: SpecificCulpritId; count: number }>;
   lastSignalAt: number | null;
   updateLastSignalAt: boolean;
+  allTimePresses: number | null;
   eventSeq: number | null;
   recentEvents: Array<{ event: TickerEvent; actorKey: string | null; bucketId: number | null }> | null;
 }
@@ -72,6 +77,8 @@ export interface SqlFlushBatch {
 const MILESTONE_RANK: Record<SignalMilestone, number> = {
   'desk-shattered': 1,
   'button-broken': 2,
+  'rage-pressed-100': 3,
+  'button-resigned-300': 4,
 };
 
 export function mergeMilestone(
@@ -89,7 +96,9 @@ export function toActorKey(ipHash: string): string {
 
 function eventPriority(ev: TickerEvent): number {
   let score = 0;
-  if (ev.milestone === 'button-broken') score += 300;
+  if (ev.milestone === 'button-resigned-300') score += 500;
+  else if (ev.milestone === 'rage-pressed-100') score += 400;
+  else if (ev.milestone === 'button-broken') score += 300;
   else if (ev.milestone === 'desk-shattered') score += 200;
   if (ev.culprit && ev.culprit !== 'general') score += 100;
   return score;
@@ -114,6 +123,7 @@ export class HubEngine {
   private readonly culpritBuckets = new Map<number, number[]>();
   private readonly culpritTotals = new Array<number>(SPECIFIC_CULPRITS.length).fill(0);
   private wantToQuit24h = 0;
+  private allTimePresses = 0;
   private activeBucketId = 0;
   private lastSignalAt: number | null = null;
   private eventSeq = 0;
@@ -123,10 +133,12 @@ export class HubEngine {
 
   private readonly pressRateByIp = new Map<string, number[]>();
   private readonly enrichRateByIp = new Map<string, number[]>();
+  private readonly hitsBudgetByIp = new Map<string, Array<{ ts: number; count: number }>>();
 
   // Pending delta broadcast state
   private readonly pendingTickEvents = new Map<string, TickerEvent>();
   private lastBroadcastQuit24h: number | null = null;
+  private lastBroadcastAllTimePresses: number | null = null;
   private lastBroadcastActiveUsers: number | null = null;
   private lastBroadcastLastSignalAt: number | null = null;
   private lastBroadcastCulpritCounts: number[] | null = null;
@@ -135,6 +147,7 @@ export class HubEngine {
   private readonly dirtyPressBuckets = new Set<number>();
   private readonly dirtyCulpritBuckets = new Set<string>();
   private dirtyLastSignalAt = false;
+  private dirtyAllTimePresses = false;
   private dirtyEventSeq = false;
   private dirtyRecentEvents = false;
 
@@ -170,6 +183,8 @@ export class HubEngine {
       this.culpritTotals[idx] += row.count;
     }
 
+    const hydratedAllTime = Math.max(0, Math.floor(data.allTimePresses ?? 0));
+    this.allTimePresses = Math.max(hydratedAllTime, this.wantToQuit24h);
     this.lastSignalAt = data.lastSignalAt;
     this.eventSeq = Math.max(0, Math.floor(data.eventSeq));
 
@@ -212,6 +227,7 @@ export class HubEngine {
 
     // Seed broadcast baseline from hydrated state so post-hibernation ticks only emit true deltas
     this.lastBroadcastQuit24h = this.wantToQuit24h;
+    this.lastBroadcastAllTimePresses = this.allTimePresses;
     this.lastBroadcastLastSignalAt = this.lastSignalAt;
     this.lastBroadcastCulpritCounts = [...this.culpritTotals];
   }
@@ -325,6 +341,53 @@ export class HubEngine {
     return true;
   }
 
+  private consumeHitsBudget(ipHash: string, requestedHits: number, now: number): number {
+    const safeRequested = Math.max(0, Math.floor(requestedHits));
+    if (safeRequested === 0) return 0;
+
+    const cutoff = now - HITS_IP_WINDOW_MS;
+    const prev = this.hitsBudgetByIp.get(ipHash);
+    const active = prev ? prev.filter((entry) => entry.ts > cutoff) : [];
+
+    let used = 0;
+    for (const entry of active) {
+      used += entry.count;
+    }
+
+    const remaining = Math.max(0, HITS_IP_MAX_IN_WINDOW - used);
+    const granted = Math.min(safeRequested, remaining);
+    if (granted > 0) {
+      active.push({ ts: now, count: granted });
+    }
+
+    if (active.length > 0) {
+      this.hitsBudgetByIp.set(ipHash, active);
+    } else {
+      this.hitsBudgetByIp.delete(ipHash);
+    }
+
+    if (this.hitsBudgetByIp.size > 4096) {
+      for (const [key, entries] of this.hitsBudgetByIp) {
+        const fresh = entries.filter((entry) => entry.ts > cutoff);
+        if (fresh.length === 0) this.hitsBudgetByIp.delete(key);
+        else this.hitsBudgetByIp.set(key, fresh);
+      }
+    }
+
+    return granted;
+  }
+
+  private creditAllTimeHits(ipHash: string, requestedHits: number, now: number): number {
+    const capped = Math.min(MAX_HITS_PER_FRAME, Math.max(0, Math.floor(requestedHits)));
+    if (capped === 0) return 0;
+    const granted = this.consumeHitsBudget(ipHash, capped, now);
+    if (granted > 0) {
+      this.allTimePresses += granted;
+      this.dirtyAllTimePresses = true;
+    }
+    return granted;
+  }
+
   private applyCulpritVote(
     prevCulprit: SpecificCulpritId | null,
     prevBucketId: number | null,
@@ -390,16 +453,27 @@ export class HubEngine {
     location: string;
     culprit: SpecificCulpritId | null;
     milestone?: SignalMilestone | null;
+    hits?: number;
     ipHash: string;
     now?: number;
     socketState?: SocketSignalState;
-  }): { accepted: boolean; event?: TickerEvent; actorRecord?: ActorSignalRecord } {
+  }): {
+    accepted: boolean;
+    hitsAccepted: number;
+    event?: TickerEvent;
+    actorRecord?: ActorSignalRecord;
+  } {
     const now = params.now ?? Date.now();
     this.ensureWindowCurrent(now);
+    const requestedHits =
+      params.hits === undefined
+        ? 1
+        : Math.min(MAX_HITS_PER_FRAME, Math.max(1, Math.floor(params.hits)));
 
     if (params.socketState) {
       if (now - params.socketState.lastPressAt < PRESS_SOCKET_COOLDOWN_MS) {
-        return { accepted: false };
+        const hitsAccepted = this.creditAllTimeHits(params.ipHash, requestedHits, now);
+        return { accepted: false, hitsAccepted };
       }
     }
 
@@ -412,13 +486,21 @@ export class HubEngine {
         PRESS_IP_MAX_IN_WINDOW,
       )
     ) {
-      return { accepted: false };
+      const hitsAccepted = this.creditAllTimeHits(params.ipHash, requestedHits, now);
+      return { accepted: false, hitsAccepted };
     }
 
     const currentBucket = Math.floor(now / BUCKET_MS);
     const nextBucketCount = (this.pressBuckets.get(currentBucket) ?? 0) + 1;
     this.pressBuckets.set(currentBucket, nextBucketCount);
     this.wantToQuit24h += 1;
+    const budgetGranted = this.consumeHitsBudget(params.ipHash, requestedHits, now);
+    const hitsAccepted = Math.max(1, budgetGranted);
+    const nextAllTime = Math.max(this.wantToQuit24h, this.allTimePresses + hitsAccepted);
+    if (nextAllTime !== this.allTimePresses) {
+      this.allTimePresses = nextAllTime;
+      this.dirtyAllTimePresses = true;
+    }
     this.dirtyPressBuckets.add(currentBucket);
 
     this.lastSignalAt = now;
@@ -485,24 +567,37 @@ export class HubEngine {
     this.setActorSignal(actorKey, actorRecord);
     this.upsertRecentEvent(event, actorKey, actorRecord.culpritBucketId);
 
-    return { accepted: true, event, actorRecord };
+    return { accepted: true, hitsAccepted, event, actorRecord };
   }
 
   recordEnrich(params: {
     culprit: SpecificCulpritId | null;
     milestone: SignalMilestone | null;
+    hits?: number;
     ipHash: string;
     now?: number;
     socketState?: SocketSignalState;
-  }): { accepted: boolean; event?: TickerEvent; actorRecord?: ActorSignalRecord } {
+  }): {
+    accepted: boolean;
+    hitsAccepted: number;
+    event?: TickerEvent;
+    actorRecord?: ActorSignalRecord;
+  } {
+    const now = params.now ?? Date.now();
+    this.ensureWindowCurrent(now);
+
+    // Raw hit counts are credited independently of enrichment cooldowns/windows
+    // and never touch recent_events, culprit tallies, or lastSignalAt.
+    const hitsAccepted =
+      params.hits && params.hits > 0
+        ? this.creditAllTimeHits(params.ipHash, params.hits, now)
+        : 0;
+
     const incomingCulprit = params.culprit ?? null;
     const incomingMilestone = params.milestone ?? null;
     if (!incomingCulprit && !incomingMilestone) {
-      return { accepted: false };
+      return { accepted: false, hitsAccepted };
     }
-
-    const now = params.now ?? Date.now();
-    this.ensureWindowCurrent(now);
 
     if (
       !this.checkAndRecordIpWindow(
@@ -513,19 +608,19 @@ export class HubEngine {
         ENRICH_IP_MAX_IN_WINDOW,
       )
     ) {
-      return { accepted: false };
+      return { accepted: false, hitsAccepted };
     }
 
     const actorKey = toActorKey(params.ipHash);
     const existing = this.getActorSignal(actorKey, now, params.socketState);
     if (!existing) {
-      return { accepted: false };
+      return { accepted: false, hitsAccepted };
     }
 
     const nextCulprit = incomingCulprit ?? existing.culprit;
     const nextMilestone = mergeMilestone(existing.milestone, incomingMilestone);
     if (nextCulprit === existing.culprit && nextMilestone === existing.milestone) {
-      return { accepted: false };
+      return { accepted: false, hitsAccepted };
     }
 
     const currentBucket = Math.floor(now / BUCKET_MS);
@@ -559,7 +654,7 @@ export class HubEngine {
     this.setActorSignal(actorKey, actorRecord);
     this.upsertRecentEvent(event, actorKey, voteBucket);
 
-    return { accepted: true, event, actorRecord };
+    return { accepted: true, hitsAccepted, event, actorRecord };
   }
 
   getWireInit(activeUsers: number | null, now = Date.now()): WireInitMessage {
@@ -570,6 +665,7 @@ export class HubEngine {
     return encodeWireInit(
       {
         wantToQuit24h: this.wantToQuit24h,
+        allTimePresses: this.allTimePresses,
         activeUsers,
         lastSignalAt: this.lastSignalAt,
         recentEvents: events,
@@ -580,15 +676,16 @@ export class HubEngine {
   }
 
   /** Sync broadcast baseline when the sole connected socket just received init */
-  syncBroadcastBaseline(activeUsers: number): void {
+  syncBroadcastBaseline(activeUsers: number | null): void {
     this.lastBroadcastQuit24h = this.wantToQuit24h;
+    this.lastBroadcastAllTimePresses = this.allTimePresses;
     this.lastBroadcastActiveUsers = activeUsers;
     this.lastBroadcastLastSignalAt = this.lastSignalAt;
     this.lastBroadcastCulpritCounts = [...this.culpritTotals];
     this.pendingTickEvents.clear();
   }
 
-  hasPendingBroadcast(activeUsers: number, now = Date.now()): boolean {
+  hasUrgentPendingBroadcast(activeUsers: number | null, now = Date.now()): boolean {
     this.ensureWindowCurrent(now);
     if (this.pendingTickEvents.size > 0) return true;
     if (this.wantToQuit24h !== this.lastBroadcastQuit24h) return true;
@@ -598,7 +695,12 @@ export class HubEngine {
     return false;
   }
 
-  buildTickDelta(activeUsers: number, now = Date.now()): WireTickMessage | null {
+  hasPendingBroadcast(activeUsers: number | null, now = Date.now()): boolean {
+    if (this.hasUrgentPendingBroadcast(activeUsers, now)) return true;
+    return this.allTimePresses !== this.lastBroadcastAllTimePresses;
+  }
+
+  buildTickDelta(activeUsers: number | null, now = Date.now()): WireTickMessage | null {
     this.ensureWindowCurrent(now);
 
     const tick: WireTickMessage = { t: 'd' };
@@ -607,6 +709,12 @@ export class HubEngine {
     if (this.wantToQuit24h !== this.lastBroadcastQuit24h) {
       tick.q = this.wantToQuit24h;
       this.lastBroadcastQuit24h = this.wantToQuit24h;
+      hasChanges = true;
+    }
+
+    if (this.allTimePresses !== this.lastBroadcastAllTimePresses) {
+      tick.a = this.allTimePresses;
+      this.lastBroadcastAllTimePresses = this.allTimePresses;
       hasChanges = true;
     }
 
@@ -647,6 +755,7 @@ export class HubEngine {
       this.dirtyPressBuckets.size > 0 ||
       this.dirtyCulpritBuckets.size > 0 ||
       this.dirtyLastSignalAt ||
+      this.dirtyAllTimePresses ||
       this.dirtyEventSeq ||
       this.dirtyRecentEvents
     );
@@ -687,6 +796,9 @@ export class HubEngine {
     const updateLastSignalAt = this.dirtyLastSignalAt;
     this.dirtyLastSignalAt = false;
 
+    const allTimePresses = this.dirtyAllTimePresses ? this.allTimePresses : null;
+    this.dirtyAllTimePresses = false;
+
     const eventSeq = this.dirtyEventSeq ? this.eventSeq : null;
     this.dirtyEventSeq = false;
 
@@ -704,6 +816,7 @@ export class HubEngine {
       culpritBuckets,
       lastSignalAt: this.lastSignalAt,
       updateLastSignalAt,
+      allTimePresses,
       eventSeq,
       recentEvents,
     };

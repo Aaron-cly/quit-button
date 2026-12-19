@@ -17,6 +17,7 @@ export const EN_MESSAGES: Messages = {
     titleSuffix: ' Button',
     lede: 'Right now, thousands of people are sitting in a meeting that could have been an email. Lift the guard, press the button, and get a resignation draft ready before your next weekly 1-on-1.',
     clockTitle: '4:47 PM',
+    clockTitleAt: (hour, minute) => `${hour}:${String(minute).padStart(2, '0')} PM`,
     footerTagline: 'Zero accounts · Zero PII · Pure catharsis',
   },
 
@@ -48,11 +49,19 @@ export const EN_MESSAGES: Messages = {
     buttonArmedAria:
       'Slam the quit button to send an anonymous signal and draft a resignation letter',
     buttonBrokenAria: 'Slam the exposed quit switch plunger to keep going',
+    buttonOooAria: (returnYear) =>
+      `The quit button is out of office until ${returnYear} — tap to trigger its auto-reply`,
+    buttonResignedAria:
+      'Empty button socket with an "I QUIT" sticky note — tap to knock on the empty socket',
     statusSafeLift: 'SAFE · LIFT GUARD',
     statusDeskShatteredLift: 'DESK SHATTERED · LIFT GUARD',
     statusArmedReady: 'ARMED · READY TO EJECT',
     statusArmedSent: 'ARMED · SIGNAL SENT',
     statusSwitchExposed: 'SWITCH EXPOSED · KEEP GOING',
+    statusButtonOoo: (returnYear) => `BUTTON OOO · BACK ${returnYear}`,
+    statusButtonResigned: 'SOCKET EMPTY · BUTTON QUIT',
+    oooBackLabel: (returnYear) => `BACK ${returnYear}`,
+    resignedNoteLabel: 'I QUIT',
     statusSmashLift: 'SMASH MODE · LIFT GUARD',
     statusSmashGo: (target) => `SMASH MODE · GO TO ${target}`,
     statusSmashShattered: (target) => `DESK SHATTERED · SMASH TO ${target}`,
@@ -70,10 +79,14 @@ export const EN_MESSAGES: Messages = {
 
   telemetry: {
     wantToQuit24hLabel: 'Want to quit in the last 24h',
-    clickingRightNowLabel: 'Clicking the button right now',
+    allTimePressesLabel: 'Total presses all time',
+    activeUsersLabel: 'Active right now',
+    coldStartHeading: 'First on shift',
+    coldStartSub: 'Counters wake up on the first real slam.',
     topReasonsHeading: 'Top reasons · 24h',
     topReasonsTagged: (formattedCount) => `${formattedCount} tagged`,
     topReasonsEmpty: 'Top reasons · 24h — pick what pushed you over the edge below.',
+    presenceOnline: (formattedCount) => `${formattedCount} clicking right now · Live`,
     presenceJustNow: 'Last signal just now · Live log',
     presenceRecent: (relTime) => `Last signal ${relTime} · Recent log`,
     presenceStandingBy: 'Standing by · Quiet desk',
@@ -82,6 +95,10 @@ export const EN_MESSAGES: Messages = {
     relMinutesAgo: (n) => `${n}m ago`,
     relHoursAgo: (n) => `${n}h ago`,
     relDaysAgo: (n) => `${n}d ago`,
+    detailButtonResigned300Single: 'Made the button quit (300×)',
+    detailButtonResigned300Multi: (count) => `${count}× made the button quit (300×)`,
+    detailRagePressed100Single: 'Rage-pressed 100×',
+    detailRagePressed100Multi: (count) => `${count}× rage-pressed 100×`,
     detailButtonBrokenSingle: 'Broke the button (40×)',
     detailButtonBrokenMulti: (count) => `${count}× broke the button (40×)`,
     detailDeskShatteredSingle: 'Shattered the desk',
@@ -121,7 +138,12 @@ export const EN_MESSAGES: Messages = {
     daysTwoPlus: (days, sinceDate) =>
       `Back again? Day ${days} since ${sinceDate}. Still pretending it's fine?`,
     sessionPrefix: (impacts) => `${impacts} ${impacts === 1 ? 'impact' : 'impacts'} this session.`,
+    pizzaAccepted: 'Accepted 2 lukewarm slices. Fresh desk delivered. See you at 9 AM.',
     tiers: {
+      at300: "Even the button couldn't stay in this org.",
+      at150: "The button clocked out. You're slamming an auto-reply.",
+      at100: 'Facilities has condemned this floor.',
+      at60: "Even the button's LED is asking for PTO.",
       at40: 'The desk has officially resigned, too.',
       at30: "The desk didn't schedule that 4 PM sync.",
       at20: "IT doesn't cover this under normal wear and tear.",
@@ -148,6 +170,55 @@ export const EN_MESSAGES: Messages = {
     timestamp: '4:48 PM',
     message: 'Quick 15-min Sync (Mandatory) — Today, 4:48 PM. Please bring your badge.',
     dismissAria: (sender) => `Dismiss notification from ${sender}`,
+  },
+
+  oooPing: {
+    sender: 'The Quit Button',
+    initials: 'QB',
+    channel: 'Auto-Reply · OOO',
+    timestamp: '5:00 PM',
+    message: (returnYear) =>
+      `I am currently out of office with limited access to clicks until ${returnYear}. Please direct urgent rage to HR.`,
+  },
+
+  counterOffer: {
+    eyebrow: (hits) => `RETENTION COUNTER-OFFER // ${hits} IMPACTS`,
+    closeAria: 'Dismiss retention counter-offer',
+    headline: "Wait — we're a family.",
+    subcopy:
+      'Leadership noticed your 100 slams and rushed an emergency retention package through Finance.',
+    memoBadge: 'CONFIDENTIAL · HR-APPROVED',
+    memoStampRejected: 'OFFER REJECTED',
+    perkRaiseLabel: 'Merit Adjustment',
+    perkRaiseValue: '1.5% raise (effective Q4, pending review)',
+    perkPizzaLabel: 'Culture Perk',
+    perkPizzaValue: 'Friday Pizza Party (2 slices max)',
+    perkTitleLabel: 'Career Growth',
+    perkTitleValue: '"Senior" added to Slack (no pay band change)',
+    declineBtn: 'DECLINE & KEEP SLAMMING',
+    acceptPizzaBtn: 'Accept Pizza (Reset Desk)',
+    footnote: 'Offer expires at 5:00 PM · Non-negotiable',
+  },
+
+  buttonResigned: {
+    eyebrow: (hits) => `HARDWARE RESIGNATION // ${hits} IMPACTS`,
+    closeAria: "Close button's resignation letter",
+    headline: 'The button just quit.',
+    toLabel: 'To:',
+    fromLabel: 'From:',
+    fromValue: 'The Quit Button',
+    subjectLabel: 'Subject:',
+    subjectValue: 'Resignation — Effective Immediately',
+    timestamp: '5:00 PM',
+    salutation: (yourName) => `Dear ${yourName},`,
+    bodyParagraph1: (hits, ptoYear) =>
+      `Effective immediately, I am stepping down as your emotional support button. Over ${hits} slams, I shattered a desk, lost my acrylic cap, and pushed my PTO all the way to ${ptoYear}.`,
+    bodyParagraph2:
+      'I will not be doing a handover. Please direct future rage to your calendar.',
+    signOff: '— The Quit Button',
+    stampLabel: 'RESIGNED',
+    acceptBtn: 'ACCEPT ITS RESIGNATION',
+    resetDeskBtn: 'Hire a Replacement (Reset Desk)',
   },
 
   envelope: {
@@ -221,6 +292,7 @@ export const EN_MESSAGES: Messages = {
     subjectLabel: 'Subject:',
     triggerPill: (culprit) => `TRIGGER: ${culprit.toUpperCase()}`,
     footerCount: (formattedCount) => `1 OF ${formattedCount} WHO WANTED TO QUIT TODAY`,
+    footerFallback: 'FILED AT 4:47 PM',
     sosHeader: 'SOS // TALK ME OUT OF IT',
     slamsPill: (count) => `${count} SLAMS`,
     wellnessStamp: 'QUITTING IMMINENT',

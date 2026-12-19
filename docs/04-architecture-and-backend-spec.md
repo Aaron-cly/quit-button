@@ -38,9 +38,9 @@ SQLite tables initialized in `QuitHubDO` constructor via `ctx.blockConcurrencyWh
    - Lazy prune buckets older than 25h (`bucket_id < currentBucketId - 300`) on writes or scheduled DO `alarm()`.
    - Eliminates UTC midnight cliffs while keeping table size `<= 300` rows.
 
-2. **`meta` (All-Time Sent & Last Signal):**
+2. **`meta` (All-Time Presses, Sequence & Last Signal):**
    - Schema: `key TEXT PRIMARY KEY, value INTEGER NOT NULL`
-   - Keys: `all_time_sent` (atomic increment on valid `sent` event), `last_signal_at` (Unix ms timestamp of most recent real press/sent).
+   - Keys: `all_time_presses` (cumulative real button presses, upgraded from `SUM(press_buckets.count)` if absent), `event_seq` (monotonic event ID sequence), `last_signal_at` (Unix ms timestamp of most recent real press/enrichment).
 
 3. **`recent_events` (20-Event Ring Buffer):**
    - Schema: `seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, kind TEXT, location TEXT, culprit TEXT, spice INTEGER, ts INTEGER`
@@ -132,7 +132,7 @@ export type ClientMessage =
 | **Payload Validation** | Reject frames/bodies `> 256 bytes`; validate `culprit` and `spice` against strict allowlists. |
 | **Global Press Throttle** | Local mashing is 100% unrestricted. Global increment + broadcast capped at **1 per 60s per WebSocket attachment** AND **max 5 per 10 min per `ipHash`** (accommodates shared office NATs while blocking script spam). Silent drop (no ugly error UI). |
 | **"Actually Sent It" Throttle** | Client `localStorage.hasSentEmail` + 1.5s hold + server limit **1 per WS session** AND **max 2 per 24h per `ipHash`**. |
-| **Presence Masking** | `const activeUsers = sockets.length >= 15 ? sockets.length : null;` computed strictly on the server. |
+| **Presence Masking** | `const activeUsers = sockets.length >= 3 ? sockets.length : null;` computed strictly on the server (`PRESENCE_THRESHOLD = 3`). |
 | **Viral Spike Coalescing** | When global presses exceed **10/sec**, batch `presence`/`wantToQuit24h` broadcasts on a **500ms tick** and sample live ticker events to max 3–4/sec so client DOMs stay locked at 60fps. |
 
 ---

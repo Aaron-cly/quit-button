@@ -3,6 +3,7 @@ import {
   blobToDataUrl,
   exportShareCardAsset,
   renderFriendCheckInCardToCanvas,
+  renderShareCardToCanvas,
 } from '../lib/shareCard';
 
 const PNG_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -205,5 +206,36 @@ describe('smash mode 100-click share card', () => {
     expect(hk.texts).toContain('13.3s');
     expect(hk.texts).toContain('平均撳掣速度');
     expect(hk.texts).toContain('7.5 下/秒');
+  });
+});
+
+describe('resignation share card footer threshold', () => {
+  it('hides the "1 OF N" denominator below 10 daily presses and shows it at 10+', async () => {
+    const low = makeRecordingCanvas();
+    await renderShareCardToCanvas(low.canvas, {
+      spice: 1,
+      bossName: 'Alex',
+      yourName: 'Jordan',
+      subject: 'Resignation',
+      body: 'I am moving on.',
+      culpritLabel: null,
+      wantToQuit24h: 3,
+      locale: 'en',
+    });
+    expect(low.texts).toContain('FILED AT 4:47 PM');
+    expect(low.texts.some((line) => line.includes('1 OF 3'))).toBe(false);
+
+    const ten = makeRecordingCanvas();
+    await renderShareCardToCanvas(ten.canvas, {
+      spice: 1,
+      bossName: 'Alex',
+      yourName: 'Jordan',
+      subject: 'Resignation',
+      body: 'I am moving on.',
+      culpritLabel: null,
+      wantToQuit24h: 10,
+      locale: 'en',
+    });
+    expect(ten.texts).toContain('1 OF 10 WHO WANTED TO QUIT TODAY');
   });
 });

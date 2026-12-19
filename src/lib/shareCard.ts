@@ -1,4 +1,4 @@
-import { SITE_URL } from '../config';
+import { SHARE_CARD_COUNT_MIN, SITE_URL } from '../config';
 import { getSpiceMeta } from '../data/templates';
 import { type Locale, getCanonicalLocaleUrl, getMessages, isChineseLocale } from '../i18n';
 import type { SpiceLevel } from '../types/protocol';
@@ -381,12 +381,15 @@ export async function renderShareCardToCanvas(
   }
 
   // 6. Footer Telemetry (y: 1266)
-  const countDisplay = Math.max(1, data.wantToQuit24h).toLocaleString('en-US');
+  const footerTelemetry =
+    data.wantToQuit24h >= SHARE_CARD_COUNT_MIN
+      ? copy.footerCount(data.wantToQuit24h.toLocaleString('en-US'))
+      : copy.footerFallback;
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#8e929b';
   ctx.font = `600 24px ${fonts.mono}`;
-  ctx.fillText(copy.footerCount(countDisplay), 64, 1266);
+  ctx.fillText(footerTelemetry, 64, 1266);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';

@@ -174,6 +174,10 @@ class SoundEngine {
       this.playTone('square', 680, 160, 0.032, 0.11);
       this.playNoiseBurst('bandpass', 900, 240, 1.8, 0.11, 0.14, 0.02);
       this.playNoiseBurst('highpass', 3400, 4800, 1.4, 0.04, 0.07, 0.05);
+      // Overheated socket steam hiss once past 65x
+      if (deskHits >= 65) {
+        this.playNoiseBurst('highpass', 4400, 2200, 1.7, 0.095, 0.06, 0.045);
+      }
       return;
     }
 
@@ -300,6 +304,60 @@ class SoundEngine {
     this.vibrate([30, 45, 30]);
     this.playTone('triangle', 587.33, 587.33, 0.18, 0.15, 0);
     this.playTone('triangle', 440, 440, 0.28, 0.16, 0.14);
+  }
+
+  /** Retention Counter-Offer Modal (100x milestone): fake-cheerful corporate ping */
+  playCounterOfferChime(): void {
+    this.vibrate([24, 30, 24]);
+    this.playTone('sine', 523.25, 523.25, 0.1, 0.13, 0);
+    this.playTone('sine', 659.25, 659.25, 0.1, 0.13, 0.08);
+    this.playTone('sine', 783.99, 783.99, 0.16, 0.14, 0.16);
+  }
+
+  /** Declining the 100x pizza counter-offer: crisp vermilion rubber-stamp slam */
+  playCounterOfferDeclined(): void {
+    this.vibrate([32, 18, 42]);
+    this.playTone('triangle', 190, 56, 0.14, 0.26, 0);
+    this.playNoiseBurst('bandpass', 1450, 480, 2.2, 0.08, 0.2, 0.01);
+  }
+
+  /** Accepting the 100x pizza counter-offer: deadpan descending corporate sigh */
+  playPizzaAccepted(): void {
+    this.vibrate([18, 40, 18]);
+    this.playTone('triangle', 392, 370, 0.12, 0.12, 0);
+    this.playTone('triangle', 349.23, 330, 0.13, 0.11, 0.13);
+    this.playTone('triangle', 311.13, 277.18, 0.22, 0.11, 0.27);
+  }
+
+  /** Button OOO Activation (150x milestone): 5:00 PM clock-out bell + away chime */
+  playOooActivated(): void {
+    this.vibrate([22, 36, 22, 36, 40]);
+    this.playTone('sine', 659.25, 659.25, 0.14, 0.13, 0);
+    this.playTone('sine', 880, 880, 0.16, 0.13, 0.11);
+    this.playTone('sine', 1046.5, 1046.5, 0.28, 0.14, 0.23);
+  }
+
+  /** Clicking the button once it is OOO (150x+): polite auto-reply boop + soft thud */
+  playOooAutoReply(): void {
+    this.vibrate(12);
+    this.playTone('sine', 102, 44, 0.09, 0.18, 0);
+    this.playTone('sine', 587.33, 783.99, 0.07, 0.09, 0.02);
+  }
+
+  /** Button Resigns on You (300x milestone): crisp paper-drop rustle + dry farewell chord */
+  playButtonResignedChime(): void {
+    this.vibrate([25, 35, 25, 35, 60]);
+    this.playNoiseBurst('bandpass', 1200, 2250, 1.5, 0.14, 0.11, 0);
+    this.playTone('sine', 587.33, 587.33, 0.16, 0.13, 0.04);
+    this.playTone('sine', 493.88, 493.88, 0.18, 0.13, 0.16);
+    this.playTone('sine', 392.0, 392.0, 0.3, 0.14, 0.29);
+  }
+
+  /** Tapping the empty button socket after 300x: dry hollow plastic/desk knock */
+  playEmptySocketKnock(): void {
+    this.vibrate(10);
+    this.playTone('triangle', 270, 118, 0.036, 0.18, 0);
+    this.playNoiseBurst('bandpass', 760, 360, 2.6, 0.028, 0.11, 0.004);
   }
 }
 

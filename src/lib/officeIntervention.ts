@@ -5,7 +5,18 @@ export const REASON_MODAL_HITS = SHATTER_HITS;
 export const QUICK_SYNC_PING_HITS = 20;
 export const AUTO_DRAFT_HITS = 40;
 export const CHECK_IN_MODAL_HITS = 60;
+export const OVERHEAT_SMOKE_HITS = 65;
+export const COUNTER_OFFER_HITS = 100;
 export const SMASH_CHECK_IN_MODAL_HITS = 100;
+export const BUTTON_OOO_HITS = 150;
+export const BUTTON_OOO_STEP_HITS = 50;
+export const BUTTON_RESIGNED_HITS = 300;
+
+export interface WallClockReading {
+  hour: number;
+  minute: number;
+  isClockedOut: boolean;
+}
 
 export type PingUrgency = 'normal' | 'urgent';
 
@@ -77,12 +88,56 @@ export function formatSmashClickRate(
 }
 
 /**
+ * Advances the office wall clock subtly from 4:47 PM toward 5:00 PM as session impacts climb.
+ */
+export function getWallClockTime(sessionImpacts: number): WallClockReading {
+  const hits = Number.isFinite(sessionImpacts) ? Math.max(0, Math.floor(sessionImpacts)) : 0;
+  if (hits >= BUTTON_OOO_HITS) {
+    return { hour: 5, minute: 0, isClockedOut: true };
+  }
+  if (hits >= COUNTER_OFFER_HITS) {
+    return { hour: 4, minute: 58, isClockedOut: false };
+  }
+  if (hits >= CHECK_IN_MODAL_HITS) {
+    return { hour: 4, minute: 52, isClockedOut: false };
+  }
+  if (hits >= QUICK_SYNC_PING_HITS) {
+    return { hour: 4, minute: 48, isClockedOut: false };
+  }
+  return { hour: 4, minute: 47, isClockedOut: false };
+}
+
+/**
+ * Computes the Out-of-Office return year once the button clocks out at 150x,
+ * pushing the return date out by +1 year every +50 slams.
+ */
+export function getButtonOooReturnYear(
+  sessionImpacts: number,
+  baseYear = new Date().getFullYear(),
+): number | null {
+  const hits = Number.isFinite(sessionImpacts) ? Math.floor(sessionImpacts) : 0;
+  if (hits < BUTTON_OOO_HITS) return null;
+  const bumps = Math.floor((hits - BUTTON_OOO_HITS) / BUTTON_OOO_STEP_HITS);
+  return baseYear + 1 + bumps;
+}
+
+export function isButtonOooPingHit(sessionImpacts: number): boolean {
+  const hits = Number.isFinite(sessionImpacts) ? Math.floor(sessionImpacts) : 0;
+  return (
+    hits >= BUTTON_OOO_HITS &&
+    hits < BUTTON_RESIGNED_HITS &&
+    (hits - BUTTON_OOO_HITS) % BUTTON_OOO_STEP_HITS === 0
+  );
+}
+
+/**
  * Returns the hidden fake office ping for exact milestone counts.
  * Hits 1-19 stay silent so the tabletop shatter arc stays uninterrupted.
  */
 export function getOfficePingForImpact(
   sessionImpacts: number,
   locale: Locale = 'en',
+  baseYear = new Date().getFullYear(),
 ): OfficePing | null {
   if (sessionImpacts === QUICK_SYNC_PING_HITS) {
     const ping = getMessages(locale).officePing;
@@ -97,6 +152,22 @@ export function getOfficePingForImpact(
       urgency: 'normal',
     };
   }
+
+  if (isButtonOooPingHit(sessionImpacts)) {
+    const returnYear = getButtonOooReturnYear(sessionImpacts, baseYear) ?? baseYear + 1;
+    const ooo = getMessages(locale).oooPing;
+    return {
+      id: `ping-ooo-${sessionImpacts}`,
+      triggerHits: sessionImpacts,
+      sender: ooo.sender,
+      initials: ooo.initials,
+      channel: ooo.channel,
+      timestamp: ooo.timestamp,
+      message: ooo.message(returnYear),
+      urgency: 'urgent',
+    };
+  }
+
   return null;
 }
 
