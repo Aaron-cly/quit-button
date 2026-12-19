@@ -54,19 +54,19 @@ describe('EditorialTelemetry counters', () => {
     expect(activeIdx).toBeGreaterThan(allTimeIdx);
     expect(html).toContain('grid-cols-3');
     expect(html).toContain(`>${PRESENCE_THRESHOLD.toLocaleString('en-US')}<`);
-    expect(html).toContain('Active right now');
+    expect(html).toContain('Clicking the button right now');
   });
 
   it('renders formatted large active user counts and localized labels for zh-HK and zh-TW', () => {
     const hkHtml = renderTelemetry({ activeUsers: 1234 }, 'zh-HK');
     expect(hkHtml).toContain('id="counter-active-users"');
     expect(hkHtml).toContain('>1,234<');
-    expect(hkHtml).toContain('呢刻在線人數');
+    expect(hkHtml).toContain('呢刻撳緊掣嘅打工仔');
 
     const twHtml = renderTelemetry({ activeUsers: 42 }, 'zh-TW');
     expect(twHtml).toContain('id="counter-active-users"');
     expect(twHtml).toContain('>42<');
-    expect(twHtml).toContain('目前在線人數');
+    expect(twHtml).toContain('此刻正在拍按鈕的人');
   });
 
   it('keeps cold-start message before any presses exist', () => {

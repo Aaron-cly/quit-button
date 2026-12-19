@@ -78,7 +78,7 @@ export const ZH_TW_MESSAGES: Messages = {
   telemetry: {
     wantToQuit24hLabel: '過去 24 小時想離職的人',
     allTimePressesLabel: '累積拍下總次數',
-    activeUsersLabel: '目前在線人數',
+    activeUsersLabel: '此刻正在拍按鈕的人',
     coldStartHeading: '今日首班',
     coldStartSub: '拍下第一下，統計數據立刻開始累計。',
     topReasonsHeading: '近 24 小時熱門導火線',

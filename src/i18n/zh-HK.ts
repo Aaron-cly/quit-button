@@ -78,7 +78,7 @@ export const ZH_HK_MESSAGES: Messages = {
   telemetry: {
     wantToQuit24hLabel: '過去 24 小時想唔撈嘅人',
     allTimePressesLabel: '歷來總撳掣次數',
-    activeUsersLabel: '呢刻在線人數',
+    activeUsersLabel: '呢刻撳緊掣嘅打工仔',
     coldStartHeading: '率先開波',
     coldStartSub: '撳第一下，統計數字即刻開始計。',
     topReasonsHeading: '近 24 小時熱門爆煲原因',

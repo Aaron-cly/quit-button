@@ -80,7 +80,7 @@ export const EN_MESSAGES: Messages = {
   telemetry: {
     wantToQuit24hLabel: 'Want to quit in the last 24h',
     allTimePressesLabel: 'Total presses all time',
-    activeUsersLabel: 'Active right now',
+    activeUsersLabel: 'Clicking the button right now',
     coldStartHeading: 'First on shift',
     coldStartSub: 'Counters wake up on the first real slam.',
     topReasonsHeading: 'Top reasons · 24h',
