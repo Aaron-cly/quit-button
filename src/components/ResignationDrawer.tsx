@@ -5,7 +5,7 @@ import { SPICE_META, type RenderedLetter } from '../data/templates';
 import {
   copyCardBlobToClipboard,
   downloadCardBlob,
-  renderShareCardBlob,
+  renderShareCardAsset,
   shareCardBlob,
 } from '../lib/shareCard';
 import { soundEngine } from '../lib/sound';
@@ -83,14 +83,7 @@ export function ResignationDrawer({
     };
   }, []);
 
-  // Revoke object URL whenever it changes or on unmount
-  useEffect(() => {
-    return () => {
-      if (cardPreviewUrl) URL.revokeObjectURL(cardPreviewUrl);
-    };
-  }, [cardPreviewUrl]);
-
-  // Pre-render 4:5 share card PNG blob & object URL whenever modal opens or letter data changes
+  // Pre-render 4:5 share card PNG blob & data URL whenever modal opens or letter data changes
   useEffect(() => {
     if (!cardModalOpen) {
       setCardBlob(null);
@@ -99,7 +92,7 @@ export function ResignationDrawer({
     }
     let cancelled = false;
 
-    void renderShareCardBlob({
+    void renderShareCardAsset({
       spice,
       bossName: letter.bossName,
       yourName: letter.yourName,
@@ -107,10 +100,10 @@ export function ResignationDrawer({
       body: letter.body,
       culpritLabel,
       wantToQuit24h,
-    }).then((blob) => {
-      if (cancelled || !blob) return;
-      setCardBlob(blob);
-      setCardPreviewUrl(URL.createObjectURL(blob));
+    }).then((asset) => {
+      if (cancelled || !asset) return;
+      setCardBlob(asset.blob);
+      setCardPreviewUrl(asset.dataUrl);
     });
 
     return () => {
@@ -611,7 +604,8 @@ export function ResignationDrawer({
                     id="share-canvas"
                     src={cardPreviewUrl}
                     alt={`4:5 resignation card — Level ${spice}: ${meta.name}`}
-                    className="w-full h-full block object-contain"
+                    className="w-full h-full block object-contain select-auto"
+                    style={{ WebkitTouchCallout: 'default' }}
                   />
                 )}
               </div>

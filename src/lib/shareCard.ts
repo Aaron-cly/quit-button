@@ -298,10 +298,46 @@ export async function renderShareCardToCanvas(
   ctx.fillText(SITE_URL, CARD_W - 64, 1266);
 }
 
+export interface RenderedShareCard {
+  blob: Blob | null;
+  dataUrl: string | null;
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(typeof reader.result === 'string' ? reader.result : null);
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function exportShareCardBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png', 1);
   });
+}
+
+export async function exportShareCardAsset(
+  canvas: HTMLCanvasElement,
+): Promise<RenderedShareCard | null> {
+  const rawBlob = await exportShareCardBlob(canvas);
+  const blob = rawBlob
+    ? rawBlob.type === 'image/png'
+      ? rawBlob
+      : new Blob([rawBlob], { type: 'image/png' })
+    : null;
+
+  let dataUrl = blob ? await blobToDataUrl(blob) : null;
+  if (!dataUrl || !dataUrl.startsWith('data:image/png')) {
+    const fallback = canvas.toDataURL('image/png');
+    dataUrl = fallback.startsWith('data:image/png') ? fallback : null;
+  }
+
+  if (!blob && !dataUrl) return null;
+  return { blob, dataUrl };
 }
 
 export async function renderShareCardBlob(data: ShareCardData): Promise<Blob | null> {
@@ -309,6 +345,15 @@ export async function renderShareCardBlob(data: ShareCardData): Promise<Blob | n
   const canvas = document.createElement('canvas');
   await renderShareCardToCanvas(canvas, data);
   return exportShareCardBlob(canvas);
+}
+
+export async function renderShareCardAsset(
+  data: ShareCardData,
+): Promise<RenderedShareCard | null> {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  await renderShareCardToCanvas(canvas, data);
+  return exportShareCardAsset(canvas);
 }
 
 export type CardShareOutcome = 'shared' | 'cancelled' | 'copied' | 'downloaded' | 'failed';
@@ -613,6 +658,15 @@ export async function renderFriendCheckInCardBlob(
   const canvas = document.createElement('canvas');
   await renderFriendCheckInCardToCanvas(canvas, data);
   return exportShareCardBlob(canvas);
+}
+
+export async function renderFriendCheckInCardAsset(
+  data: FriendCheckInCardData,
+): Promise<RenderedShareCard | null> {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  await renderFriendCheckInCardToCanvas(canvas, data);
+  return exportShareCardAsset(canvas);
 }
 
 export async function shareOrDownloadFriendCard(

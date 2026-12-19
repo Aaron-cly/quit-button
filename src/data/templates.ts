@@ -316,14 +316,14 @@ Warmly,
   {
     spice: 4,
     culprit: 'were-a-family',
-    subject: 'Removing myself from the corporate family tree',
+    subject: 'Leaving home before dinner',
     defaultReason:
-      'My actual family does not expect unpaid overtime in exchange for a room-temperature Friday pizza slice.',
+      'Real family does not ask for unpaid overtime while pretending a 9 PM Slack is "quality time."',
     body: `{bossName},
 
-Consider this my official emancipation paperwork. {reasonClause}
+As the only member of this "family" still doing unpaid late shifts, I am packing my lunchbox and leaving home. {reasonClause}
 
-You can keep my slice of breakroom pizza, my motivational Slack emoji, and the guilt trips about "showing up for the family." Do not invite me to Thanksgiving. My final day is {lastDay}.
+You can keep custody of the shared drive, the emergency spreadsheets, and whatever "urgent" fire broke out at 7:45 PM. I get full custody of my evenings and my sleep schedule. My last day is {lastDay}.
 
 — {yourName}`,
   },

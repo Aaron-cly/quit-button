@@ -3,7 +3,7 @@ import type { CheckInReport } from '../lib/officeIntervention';
 import {
   copyCardBlobToClipboard,
   downloadCardBlob,
-  renderFriendCheckInCardBlob,
+  renderFriendCheckInCardAsset,
   shareCardBlob,
 } from '../lib/shareCard';
 import { soundEngine } from '../lib/sound';
@@ -53,19 +53,13 @@ export function CheckInModal({
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (cardPreviewUrl) URL.revokeObjectURL(cardPreviewUrl);
-    };
-  }, [cardPreviewUrl]);
-
-  useEffect(() => {
     if (!open) {
       setCardBlob(null);
       setCardPreviewUrl(null);
       return;
     }
     let cancelled = false;
-    void renderFriendCheckInCardBlob({
+    void renderFriendCheckInCardAsset({
       sessionImpacts: report.sessionImpacts,
       desksDestroyed: report.desksDestroyed,
       slamsPerSec: report.slamsPerSec,
@@ -73,10 +67,10 @@ export function CheckInModal({
       cardHeadline: report.cardHeadline,
       cardFooterNote: report.cardFooterNote,
       shareText: report.shareText,
-    }).then((blob) => {
-      if (cancelled || !blob) return;
-      setCardBlob(blob);
-      setCardPreviewUrl(URL.createObjectURL(blob));
+    }).then((asset) => {
+      if (cancelled || !asset) return;
+      setCardBlob(asset.blob);
+      setCardPreviewUrl(asset.dataUrl);
     });
 
     return () => {
@@ -306,7 +300,8 @@ export function CheckInModal({
                 id="friend-checkin-canvas"
                 src={cardPreviewUrl}
                 alt={`Shareable check-in card: ${report.cardHeadline}`}
-                className="w-full h-full block object-contain"
+                className="w-full h-full block object-contain select-auto"
+                style={{ WebkitTouchCallout: 'default' }}
               />
             )}
           </div>
