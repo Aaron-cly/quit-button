@@ -39,7 +39,12 @@ const ZH_TW_LOCATIONS: Record<string, string> = {
   taiwan: '台灣',
   china: '中國',
   'hong kong': '香港',
+  macau: '澳門',
   israel: '以色列',
+  monaco: '摩納哥',
+  'vatican city': '梵蒂岡',
+  gibraltar: '直布羅陀',
+  'san marino': '聖馬利諾',
 
   // Major cities frequently seen in CF geolocation
   taipei: '台北',
@@ -52,6 +57,8 @@ const ZH_TW_LOCATIONS: Record<string, string> = {
   keelung: '基隆',
   shanghai: '上海',
   beijing: '北京',
+  tianjin: '天津',
+  chongqing: '重慶',
   shenzhen: '深圳',
   guangzhou: '廣州',
   hangzhou: '杭州',
@@ -63,6 +70,8 @@ const ZH_TW_LOCATIONS: Record<string, string> = {
   tokyo: '東京',
   osaka: '大阪',
   seoul: '首爾',
+  busan: '釜山',
+  incheon: '仁川',
   london: '倫敦',
   'new york': '紐約',
   'san francisco': '舊金山',
@@ -79,7 +88,6 @@ const ZH_TW_LOCATIONS: Record<string, string> = {
   paris: '巴黎',
   amsterdam: '阿姆斯特丹',
   bangkok: '曼谷',
-  macau: '澳門',
 };
 
 const ZH_HK_LOCATIONS: Record<string, string> = {
@@ -95,6 +103,7 @@ const ZH_HK_LOCATIONS: Record<string, string> = {
   'new zealand': '新西蘭',
   'san francisco': '三藩市',
   sydney: '悉尼',
+  'san marino': '聖馬力諾',
 };
 
 export function localizeLocation(location: string, locale: Locale = 'en'): string {
