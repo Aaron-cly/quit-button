@@ -22,80 +22,13 @@ import {
 } from '../src/types/protocol';
 import { AlarmScheduler } from './alarmScheduler';
 import { HubEngine, type SocketSignalState } from './hubState';
+import { FALLBACK_LOCATIONS, extractLocation, normalizeStoredLocation } from './location';
 
 interface SocketAttachment extends SocketSignalState {
   ipHash: string;
 }
 
-const FALLBACK_LOCATIONS = [
-  'an open-plan office',
-  'a Slack huddle',
-  'a quiet cubicle',
-  'somewhere nearby',
-] as const;
-
-const COUNTRY_NAMES: Record<string, string> = {
-  US: 'the US',
-  GB: 'the UK',
-  CA: 'Canada',
-  AU: 'Australia',
-  DE: 'Germany',
-  FR: 'France',
-  NL: 'the Netherlands',
-  SE: 'Sweden',
-  NO: 'Norway',
-  DK: 'Denmark',
-  IE: 'Ireland',
-  CH: 'Switzerland',
-  ES: 'Spain',
-  IT: 'Italy',
-  PT: 'Portugal',
-  PL: 'Poland',
-  JP: 'Japan',
-  KR: 'South Korea',
-  SG: 'Singapore',
-  IN: 'India',
-  NZ: 'New Zealand',
-  BR: 'Brazil',
-  MX: 'Mexico',
-  TW: 'Taiwan',
-  CN: 'China',
-  HK: 'Hong Kong',
-  IL: 'Israel',
-};
-
 const encoder = new TextEncoder();
-
-function sanitizeLocation(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const cleaned = raw
-    .replace(/[\u0000-\u001F\u007F<>]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned) return null;
-  return cleaned.slice(0, 32);
-}
-
-function deterministicFallback(seedHex: string): string {
-  let acc = 0;
-  for (let i = 0; i < Math.min(seedHex.length, 8); i++) {
-    acc = (acc * 31 + seedHex.charCodeAt(i)) >>> 0;
-  }
-  return FALLBACK_LOCATIONS[acc % FALLBACK_LOCATIONS.length];
-}
-
-function extractLocation(request: Request, ipHash: string): string {
-  const cf = (request as Request & { cf?: IncomingRequestCfProperties }).cf;
-  const city = sanitizeLocation(cf?.city);
-  if (city) return city;
-
-  const countryCode = typeof cf?.country === 'string' ? cf.country.toUpperCase() : '';
-  if (countryCode && COUNTRY_NAMES[countryCode]) {
-    return COUNTRY_NAMES[countryCode];
-  }
-
-  return deterministicFallback(ipHash);
-}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -156,7 +89,10 @@ async function readBoundedText(
 function normalizeAttachment(raw: unknown): SocketAttachment {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<SocketAttachment>;
   return {
-    location: typeof obj.location === 'string' ? obj.location : FALLBACK_LOCATIONS[0],
+    location:
+      typeof obj.location === 'string'
+        ? normalizeStoredLocation(obj.location)
+        : FALLBACK_LOCATIONS[0],
     ipHash: typeof obj.ipHash === 'string' ? obj.ipHash : 'unknown',
     lastPressAt: typeof obj.lastPressAt === 'number' ? obj.lastPressAt : 0,
     lastEventId: typeof obj.lastEventId === 'string' ? obj.lastEventId : null,
@@ -265,8 +201,9 @@ export class QuitHubDO extends DurableObject {
         count: Number(r.count),
       }));
 
-      const recentEvents = [
+      const recentEventRows = [
         ...sql.exec<{
+          seq: number;
           id: string;
           location: string;
           culprit: string | null;
@@ -275,22 +212,34 @@ export class QuitHubDO extends DurableObject {
           bucket_id: number | null;
           ts: number;
         }>(
-          `SELECT id, location, culprit, milestone, actor_key, bucket_id, ts
+          `SELECT seq, id, location, culprit, milestone, actor_key, bucket_id, ts
            FROM recent_events
            WHERE kind = 'press'
            ORDER BY seq DESC
            LIMIT ?`,
           RECENT_EVENTS_STORED_LIMIT,
         ),
-      ].map((r) => ({
-        id: r.id,
-        location: r.location,
-        culprit: r.culprit,
-        milestone: r.milestone,
-        actorKey: r.actor_key,
-        bucketId: r.bucket_id !== null ? Number(r.bucket_id) : null,
-        ts: Number(r.ts),
-      }));
+      ];
+
+      const recentEvents = recentEventRows.map((r) => {
+        const normalizedLocation = normalizeStoredLocation(r.location);
+        if (normalizedLocation !== r.location) {
+          sql.exec(
+            'UPDATE recent_events SET location = ? WHERE seq = ?',
+            normalizedLocation,
+            r.seq,
+          );
+        }
+        return {
+          id: r.id,
+          location: normalizedLocation,
+          culprit: r.culprit,
+          milestone: r.milestone,
+          actorKey: r.actor_key,
+          bucketId: r.bucket_id !== null ? Number(r.bucket_id) : null,
+          ts: Number(r.ts),
+        };
+      });
 
       const metaRows = [...sql.exec<{ key: string; value: number }>('SELECT key, value FROM meta')];
       let lastSignalAt: number | null = null;
